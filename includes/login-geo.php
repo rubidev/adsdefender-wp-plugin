@@ -171,7 +171,13 @@ function adsdefender_lg_sync(): array
                 $wpdb->query($wpdb->prepare("UPDATE `{$lt}` SET kind = 'good_bot', note = 'google-check' WHERE ip = %s AND kind = 'human' AND note NOT LIKE 'prefetch%%'", $ip));
             }
         }
+        // Bot Google (AdsBot, Google-Adwords-Instant) cũ ghi "bot" vì chưa xác minh rDNS
+        $wpdb->query("UPDATE `{$lt}` SET kind = 'good_bot' WHERE kind = 'bot' AND (user_agent LIKE '%google%' OR user_agent LIKE '%adsbot%') AND ip IN ('"
+            . implode("','", array_map('esc_sql', array_filter((array) $wpdb->get_col(
+                "SELECT DISTINCT ip FROM `{$lt}` WHERE kind = 'bot' AND (user_agent LIKE '%google%' OR user_agent LIKE '%adsbot%')"), 'adsdefender_lg_is_google_ip'))) . "')");
         $wpdb->suppress_errors($suppress);
+        // Gỡ khoá nhầm cho mạng Google / IP server
+        if (function_exists('adsdefender_release_never_block')) adsdefender_release_never_block();
     }
     return ['ok' => true, 'count' => count($v4) + count($v6)];
 }

@@ -286,6 +286,19 @@ function adsdefender_lt_kind(string $ip, string $ua, int $status): array
         return ['human', str_contains($purpose, 'anonymous-client-ip') ? 'prefetch-proxy' : 'prefetch'];
     }
 
+    // Chính server tự gọi vào site (cron, plugin cache tải trước trang, Site Health…)
+    if (function_exists('adsdefender_is_self_ip') && adsdefender_is_self_ip($ip)) return ['good_bot', 'self'];
+
+    // IP thuộc mạng RIÊNG của Google (không phải Google Cloud cho thuê) → dịch vụ thật của Google,
+    // kể cả UA bot chưa xác minh rDNS (Google-Adwords-Instant, AdsBot…) hay UA giả iPhone / Chrome
+    // (Google kiểm tra trang đích quảng cáo). Người dùng thật không có IP này, trừ proxy tải trước
+    // của Chrome — đã nhận ở trên.
+    if (function_exists('adsdefender_lg_is_google_ip') && adsdefender_lg_is_google_ip($ip)) {
+        foreach (array_keys(adsdefender_bot_ua_map()) as $frag) if (str_contains($lua, $frag)) return ['good_bot', $frag];
+        $why = adsdefender_ua_bot_reason($ua);
+        return ['good_bot', $why !== '' && !str_starts_with($why, 'tool:') && $why !== 'bot' ? $why : 'google-check'];
+    }
+
     // Bot tự khai (Googlebot, Bingbot…): "thật" nếu reverse DNS đã xác nhận trong cache
     foreach (adsdefender_bot_ua_map() as $frag => $hosts) {
         if (str_contains($lua, $frag)) {
@@ -295,11 +308,6 @@ function adsdefender_lt_kind(string $ip, string $ua, int $status): array
         }
     }
     if (($why = adsdefender_ua_bot_reason($ua)) !== '') return ['bot', $why];
-
-    // UA trình duyệt nhưng IP thuộc mạng RIÊNG của Google (không phải Google Cloud cho thuê):
-    // Google kiểm tra trang đích quảng cáo / chính sách (cố ý giả iPhone, Chrome…). Người dùng
-    // thật không có IP này — trừ khi qua proxy tải trước của Chrome, đã nhận ở trên (Sec-Purpose).
-    if (function_exists('adsdefender_lg_is_google_ip') && adsdefender_lg_is_google_ip($ip)) return ['good_bot', 'google-check'];
 
     // File chỉ bot đọc — người xem trang không bao giờ mở robots.txt, ads.txt, sitemap
     $path = strtolower((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
@@ -511,6 +519,9 @@ function adsdefender_cf_detect(int $row_id, string $ip, string $kind, string $cf
 {
     $c = adsdefender_cf_opts();
     if (!$c['enabled'] || $ip === '' || $kind === 'good_bot') return '';
+    // IP server, mạng riêng của Google (AdsBot / Google-Adwords-Instant kiểm tra trang đích nhiều
+    // lần mỗi ngày — khoá là quảng cáo bị từ chối "trang đích không hoạt động")
+    if (function_exists('adsdefender_never_block') && adsdefender_never_block($ip)) return '';
     $opts = adsdefender_settings();
     $wl   = adsdefender_parse_whitelist($opts['whitelist'] ?? '');
     if (($wl && adsdefender_ip_matches($ip, $wl)) || adsdefender_is_temp_whitelisted($ip)) return '';
@@ -628,6 +639,7 @@ function adsdefender_cf_export_ips(int $days = 30, int $limit = 500): array
     }
     $wl  = adsdefender_parse_whitelist(adsdefender_settings()['whitelist'] ?? '');
     $ips = array_values(array_filter(array_keys($out), fn($ip) => !adsdefender_is_temp_whitelisted($ip)
+                                                           && !adsdefender_never_block($ip)
                                                            && !($wl && adsdefender_ip_matches($ip, $wl))));
     return ['ips' => array_slice($ips, 0, $limit), 'total' => count($ips), 'skipped' => count($skipped)];
 }

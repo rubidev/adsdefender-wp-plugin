@@ -1,6 +1,19 @@
 # AdsDefender — Changelog
 
 ```text
+ 2.5.134 SUA: KHOA NHAM BOT GOOGLE ADS VA IP CUA CHINH SERVER
+         - Google-Adwords-Instant / AdsBot (Google kiem tra trang dich quang cao) bi
+           tinh "click lap lai" roi bi khoa → quang cao co the bi tu choi "trang dich
+           khong hoat dong". Nay: moi IP thuoc mang RIENG cua Google (khong gom Google
+           Cloud cho thue) khong bao gio bi khoa / gan click ao / dua vao danh sach
+           loai tru IP Google Ads; Live Traffic ghi "Bot that"
+         - Them UA google-adwords, google-ads-*, google-display-ads vao bot xac minh rDNS
+         - IP cua chinh server: server tu goi vao site 1 lan / ngay (ma bi mat, khong
+           dung dich vu ngoai) de biet IP ra ngoai that (hosting NAT / sau Cloudflare
+           khac SERVER_ADDR). Request "WordPress/x; site" tu IP nay (cron, cache tai
+           truoc, Site Health) khong bao gio bi chan, Live Traffic ghi "self"
+         - Nang cap: tu go khoa + xoa dau click ao da gan nham cho 2 nhom IP tren
+
  2.5.133 CHI PHUC VU KHACH VIET NAM (Bao mat → Firewall, mac dinh TAT)
          - IP nuoc ngoai nhan trang 403 "Website chi phuc vu khach tai Viet Nam". Van cho
            qua: mang Google (Googlebot, Google kiem tra quang cao, proxy tai truoc

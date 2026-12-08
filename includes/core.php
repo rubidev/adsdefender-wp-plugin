@@ -32,6 +32,13 @@ add_action('plugins_loaded', function () {
 
 function adsdefender_run_migrations(string $from): void
 {
+    // Migration 2.5.134 — dò IP của chính server ngay (không đợi cron ngày), gỡ khoá nhầm
+    // cho IP server và mạng riêng của Google (Google-Adwords-Instant bị khoá "click lặp lại")
+    if (version_compare($from, '2.5.134', '<')) {
+        wp_schedule_single_event(time() + 15, ADSDEFENDER_SELFIP_CRON);
+        if (function_exists('adsdefender_release_never_block')) adsdefender_release_never_block();
+    }
+
     // Migration 2.5.131 — ghi chú cũ "tool:chrome" của Chrome Privacy Preserving Prefetch Proxy
     if (version_compare($from, '2.5.131', '<')) {
         global $wpdb;
@@ -318,6 +325,7 @@ function adsdefender_upsert_lockout(string $ip, string $source = 'matomo'): void
     $whitelist = adsdefender_parse_whitelist($opts['whitelist'] ?? '');
     if (!empty($whitelist) && adsdefender_ip_matches($ip, $whitelist)) return;
     if (adsdefender_is_temp_whitelisted($ip)) return;
+    if (adsdefender_never_block($ip)) return;
 
     // Chốt chặn cuối: không bao giờ khoá bot hợp pháp đã xác minh, bất kể
     // module nào gọi tới. Chỉ áp dụng khi khoá chính IP đang request.
@@ -423,6 +431,9 @@ function adsdefender_bot_ua_map(): array
         // UA fragment (lowercase) => các hậu tố hostname hợp lệ
         'adsbot-google'        => ['.googlebot.com', '.google.com'],
         'mediapartners-google' => ['.googlebot.com', '.google.com'],
+        'google-adwords'       => ['.googlebot.com', '.google.com'],   // Google-Adwords-Instant (kiểm tra trang đích)
+        'google-ads-'          => ['.googlebot.com', '.google.com'],   // Google-Ads-Creatives-Assistant, Google-Ads-Qualify…
+        'google-display-ads'   => ['.googlebot.com', '.google.com'],
         'googlebot'            => ['.googlebot.com', '.google.com'],
         'google-inspectiontool' => ['.googlebot.com', '.google.com'],
         'storebot-google'      => ['.googlebot.com', '.google.com'],
@@ -448,6 +459,9 @@ function adsdefender_is_verified_bot(string $ip = ''): bool
 {
     static $memo = null;
     if ($memo !== null) return $memo;   // 1 request chỉ tính 1 lần
+
+    // Chính server tự gọi vào site (cron, cache tải trước, Site Health) → mọi module bỏ qua
+    if (adsdefender_is_self_ip($ip !== '' ? $ip : adsdefender_get_real_ip())) return $memo = true;
 
     $ua = strtolower($_SERVER['HTTP_USER_AGENT'] ?? '');
     if ($ua === '') return $memo = false;
@@ -545,6 +559,117 @@ function adsdefender_unblock_ip(string $ip): void
     $manual = adsdefender_get_manual_ips();
     $keep   = array_values(array_filter($manual, fn($m) => ($m['ip'] ?? '') !== $ip));
     if (count($keep) !== count($manual)) update_option(ADSDEFENDER_OPTION_MANUAL, $keep, false);
+}
+
+// ─── IP của chính server (không bao giờ khoá) ────────────────────────────────
+//
+// WordPress tự gọi vào site (cron, Site Health, plugin cache tải trước trang…) với UA
+// "WordPress/x.y; https://site". Trên hosting có NAT / sau Cloudflare, IP mà request đó mang
+// tới KHÁC SERVER_ADDR (IP nội bộ) → trước đây có thể bị tính là bot / click ảo rồi bị khoá,
+// làm hỏng cron, cache, webhook. Cách biết chắc IP ra ngoài của server: server tự gửi 1 request
+// có mã bí mật vào chính site và ghi lại IP mà site nhìn thấy (không dùng dịch vụ ngoài).
+
+define('ADSDEFENDER_SELFIP_OPTION', 'adsdefender_self_ips');
+define('ADSDEFENDER_SELFIP_CRON',   'adsdefender_selfip_detect');
+
+/** Các IP của chính server: SERVER_ADDR / LOCAL_ADDR, loopback, IP đã dò được */
+function adsdefender_self_ips(): array
+{
+    static $ips = null;
+    if ($ips !== null) return $ips;
+    $ips = ['127.0.0.1', '::1'];
+    foreach (['SERVER_ADDR', 'LOCAL_ADDR'] as $k) {
+        $v = trim((string) ($_SERVER[$k] ?? ''));
+        if ($v !== '' && filter_var($v, FILTER_VALIDATE_IP)) $ips[] = $v;
+    }
+    $saved = get_option(ADSDEFENDER_SELFIP_OPTION, []);
+    foreach ((array) ($saved['ips'] ?? []) as $v) if (filter_var($v, FILTER_VALIDATE_IP)) $ips[] = $v;
+    return $ips = array_values(array_unique($ips));
+}
+
+function adsdefender_is_self_ip(string $ip): bool
+{
+    return $ip !== '' && in_array($ip, adsdefender_self_ips(), true);
+}
+
+/**
+ * IP không bao giờ được khoá vì click ảo / lockout / danh sách Matomo:
+ *   - IP của chính server
+ *   - mạng RIÊNG của Google (không gồm Google Cloud cho thuê): AdsBot, Google-Adwords-Instant,
+ *     Googlebot, Google kiểm tra trang đích quảng cáo, proxy tải trước của Chrome. Khoá các IP này
+ *     → Google không vào được trang đích → quảng cáo bị từ chối "Trang đích không hoạt động".
+ *     Google không tính tiền click của bot nó, nên cũng không có gì để chặn.
+ */
+function adsdefender_never_block(string $ip): bool
+{
+    if (adsdefender_is_self_ip($ip)) return true;
+    return function_exists('adsdefender_lg_is_google_ip') && adsdefender_lg_is_google_ip($ip);
+}
+
+/** Server tự gọi vào site để biết IP ra ngoài của mình. Chạy nền (cron) mỗi ngày. */
+function adsdefender_selfip_detect(): void
+{
+    $tok = wp_generate_password(24, false);
+    set_transient('adsdefender_selfip_tok', $tok, 5 * MINUTE_IN_SECONDS);
+    wp_remote_get(add_query_arg('adsdefender_selfip', $tok, home_url('/')), [
+        'timeout' => 15, 'redirection' => 2, 'sslverify' => false, 'blocking' => true,
+        'headers' => ['Cache-Control' => 'no-cache'],
+    ]);
+    delete_transient('adsdefender_selfip_tok');
+}
+add_action(ADSDEFENDER_SELFIP_CRON, 'adsdefender_selfip_detect');
+
+// Đầu bên nhận — trước mọi lệnh chặn (check_ip chạy ở init priority 1)
+add_action('plugins_loaded', function () {
+    if (!isset($_GET['adsdefender_selfip']) || !is_string($_GET['adsdefender_selfip'])) return;
+    $tok = get_transient('adsdefender_selfip_tok');
+    if (!is_string($tok) || $tok === '' || !hash_equals($tok, (string) $_GET['adsdefender_selfip'])) return;
+    delete_transient('adsdefender_selfip_tok');   // mã chỉ dùng 1 lần
+
+    $seen = [];
+    foreach ([adsdefender_get_real_ip(), trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''))] as $v) {
+        if ($v !== '' && filter_var($v, FILTER_VALIDATE_IP)
+            && !(function_exists('adsdefender_is_cloudflare_ip') && adsdefender_is_cloudflare_ip($v))) $seen[] = $v;
+    }
+    $old = get_option(ADSDEFENDER_SELFIP_OPTION, []);
+    // Giữ cả IP cũ trong 30 ngày (server có thể ra ngoài bằng vài IP luân phiên)
+    $map = array_filter((array) ($old['seen'] ?? []), fn($t) => $t > time() - 30 * DAY_IN_SECONDS);
+    foreach ($seen as $v) $map[$v] = time();
+    update_option(ADSDEFENDER_SELFIP_OPTION, ['ips' => array_keys($map), 'seen' => $map, 'updated' => time()], false);
+    foreach ($seen as $v) adsdefender_unblock_ip($v);
+
+    nocache_headers();
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('ok');
+}, 0);
+
+add_action('init', function () {
+    if (!wp_next_scheduled(ADSDEFENDER_SELFIP_CRON)) wp_schedule_event(time() + 60, 'daily', ADSDEFENDER_SELFIP_CRON);
+});
+
+/**
+ * Gỡ khoá / gỡ dấu click ảo đã gán nhầm cho IP của server và mạng riêng của Google
+ * (bản ≤ 2.5.133 khoá Google-Adwords-Instant vì "click lặp lại"). Gọi sau khi tải danh sách
+ * IP Google và khi nâng cấp.
+ */
+function adsdefender_release_never_block(): int
+{
+    global $wpdb;
+    $lt = $wpdb->prefix . ADSDEFENDER_LOCKOUT_TABLE;
+    $tt = $wpdb->prefix . 'adsdefender_traffic';
+    $suppress = $wpdb->suppress_errors(true);
+    $ips = (array) $wpdb->get_col("SELECT DISTINCT ip FROM `{$lt}` WHERE is_active = 1");
+    $ips = array_merge($ips, array_column(adsdefender_get_manual_ips(), 'ip'),
+        (array) $wpdb->get_col("SELECT DISTINCT ip FROM `{$tt}` WHERE fraud <> ''"));
+    $n = 0;
+    foreach (array_unique(array_map('strval', $ips)) as $ip) {
+        if ($ip === '' || !adsdefender_never_block($ip)) continue;
+        adsdefender_unblock_ip($ip);
+        $wpdb->query($wpdb->prepare("UPDATE `{$tt}` SET fraud = '' WHERE ip = %s", $ip));
+        $n++;
+    }
+    $wpdb->suppress_errors($suppress);
+    return $n;
 }
 
 // Priority 0 — trước check_ip (priority 1)
@@ -689,9 +814,8 @@ function adsdefender_check_ip()
     $ip = adsdefender_get_real_ip();
     if (!$ip) return;
 
-    // Server's own IP → không block chính mình
-    $server_ip = $_SERVER['SERVER_ADDR'] ?? '';
-    if ($server_ip && $ip === $server_ip) return;
+    // IP của chính server, mạng riêng của Google (AdsBot / kiểm tra trang đích quảng cáo) → không chặn
+    if (adsdefender_never_block($ip)) return;
 
     // Temp whitelist — admin IP 24h
     if (adsdefender_is_temp_whitelisted($ip)) return;
