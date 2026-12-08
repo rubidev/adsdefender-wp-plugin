@@ -793,6 +793,14 @@ function adsdefender_page_log()
         ? (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$table}` WHERE {$where_sql}", $args))
         : (int) $wpdb->get_var("SELECT COUNT(*) FROM `{$table}`");
 
+    // Tổng số lần chặn (mỗi dòng gộp nhiều lần — cột hits; bảng cũ chưa có cột → đếm dòng)
+    $suppress   = $wpdb->suppress_errors(true);
+    $total_hits = $args
+        ? $wpdb->get_var($wpdb->prepare("SELECT SUM(hits) FROM `{$table}` WHERE {$where_sql}", $args))
+        : $wpdb->get_var("SELECT SUM(hits) FROM `{$table}`");
+    $wpdb->suppress_errors($suppress);
+    $total_hits = $total_hits === null ? $total : (int) $total_hits;
+
     $query_args = array_merge($args, [$per_page, $offset]);
     $rows = $args
         ? $wpdb->get_results($wpdb->prepare("SELECT * FROM `{$table}` WHERE {$where_sql} ORDER BY blocked_at DESC LIMIT %d OFFSET %d", $query_args))
@@ -827,7 +835,7 @@ function adsdefender_page_log()
       </form>
 
       <span style="color:#666;font-size:13px;margin-left:auto">
-        Tổng <strong><?php echo $total; ?></strong> lần block<?php
+        <strong><?php echo esc_html(number_format_i18n($total)); ?></strong> dòng · <strong><?php echo esc_html(number_format_i18n($total_hits)); ?></strong> lần chặn<?php
           if ($ip_filter) echo ' — IP: <code>' . esc_html($ip_filter) . '</code>';
           if ($date_filter) echo ' — Ngày: <code>' . esc_html($date_filter) . '</code>';
         ?>
@@ -886,7 +894,13 @@ function adsdefender_page_log()
         $is_matomo = in_array($row->ip, $matomo_ips);
       ?>
         <tr>
-          <td style="color:#999;font-size:11px"><?php echo esc_html(substr($row->blocked_at, 0, 16)); ?></td>
+          <td style="color:#999;font-size:11px"><?php echo esc_html(substr($row->blocked_at, 0, 16));
+            $hits = (int) ($row->hits ?? 1);
+            if ($hits > 1):
+              $first = (string) ($row->first_at ?? ''); ?>
+            <br><strong style="color:#b32d2e;font-size:12px" title="<?php echo esc_attr('Gộp các lần chặn cùng IP + cùng lý do trong 1 giờ' . ($first !== '' ? ' — lần đầu ' . $first : '')); ?>">×<?php echo esc_html(number_format_i18n($hits)); ?> lần</strong>
+            <?php if ($first !== '' && substr($first, 0, 16) !== substr($row->blocked_at, 0, 16)): ?><br><span>từ <?php echo esc_html(substr($first, 11, 5)); ?></span><?php endif;
+            endif; ?></td>
           <td>
             <code style="font-size:11px"><?php echo esc_html($row->ip); ?></code><?php echo function_exists('adsdefender_ti_badge') ? adsdefender_ti_badge($row->ip) : ''; ?>
             <?php if ($is_manual): ?><span title="Block thủ công" style="color:#f0860a;font-size:11px"> ✋</span>

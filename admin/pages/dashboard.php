@@ -19,7 +19,7 @@ function adsdefender_page_dashboard()
     $bt = $wpdb->prefix . ADSDEFENDER_LOG_TABLE;
     $ut = $wpdb->prefix . ADSDEFENDER_UTM_TABLE;
     $lead_new  = $wpdb->get_var("SHOW TABLES LIKE '{$lt}'")===$lt ? (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$lt}` WHERE status=%s", 'new')) : 0;
-    $blocks_7d = $wpdb->get_var("SHOW TABLES LIKE '{$bt}'")===$bt ? (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$bt}` WHERE blocked_at >= %s", date('Y-m-d H:i:s', strtotime('-7 days')))) : 0;
+    $blocks_7d = $wpdb->get_var("SHOW TABLES LIKE '{$bt}'")===$bt ? (int)($wpdb->get_var($wpdb->prepare("SELECT SUM(hits) FROM `{$bt}` WHERE blocked_at >= %s", date('Y-m-d H:i:s', strtotime('-7 days')))) ?? $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$bt}` WHERE blocked_at >= %s", date('Y-m-d H:i:s', strtotime('-7 days'))))) : 0;
     $utm_7d    = $wpdb->get_var("SHOW TABLES LIKE '{$ut}'")===$ut ? (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$ut}` WHERE created_at >= %s", date('Y-m-d H:i:s', strtotime('-7 days')))) : 0;
     $conv_7d   = $wpdb->get_var("SHOW TABLES LIKE '{$ut}'")===$ut ? (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$ut}` WHERE created_at >= %s AND conversion_type != ''", date('Y-m-d H:i:s', strtotime('-7 days')))) : 0;
     $visitors  = count(get_option(ADSDEFENDER_OPTION_VISITORS, []));

@@ -32,6 +32,18 @@ add_action('plugins_loaded', function () {
 
 function adsdefender_run_migrations(string $from): void
 {
+    // Migration 2.5.135 — block log gộp theo IP + lý do: cột hits (số lần) + first_at (lần đầu).
+    // CREATE dùng "IF NOT EXISTS" nên dbDelta không ALTER → thêm cột thủ công.
+    if (version_compare($from, '2.5.135', '<')) {
+        global $wpdb;
+        $bl = $wpdb->prefix . ADSDEFENDER_LOG_TABLE;
+        $suppress = $wpdb->suppress_errors(true);
+        $cols = (array) $wpdb->get_col("SHOW COLUMNS FROM `{$bl}`");
+        if ($cols && !in_array('hits', $cols, true))     $wpdb->query("ALTER TABLE `{$bl}` ADD COLUMN hits INT UNSIGNED NOT NULL DEFAULT 1");
+        if ($cols && !in_array('first_at', $cols, true)) $wpdb->query("ALTER TABLE `{$bl}` ADD COLUMN first_at DATETIME NULL");
+        $wpdb->suppress_errors($suppress);
+    }
+
     // Migration 2.5.134 — dò IP của chính server ngay (không đợi cron ngày), gỡ khoá nhầm
     // cho IP server và mạng riêng của Google (Google-Adwords-Instant bị khoá "click lặp lại")
     if (version_compare($from, '2.5.134', '<')) {
@@ -281,6 +293,8 @@ function adsdefender_create_log_table()
         user_agent  VARCHAR(300) NOT NULL DEFAULT '',
         reason      VARCHAR(80)  NOT NULL DEFAULT '',
         blocked_at  DATETIME     NOT NULL,
+        first_at    DATETIME     NULL,
+        hits        INT UNSIGNED NOT NULL DEFAULT 1,
         PRIMARY KEY (id),
         KEY idx_ip (ip),
         KEY idx_blocked_at (blocked_at)
@@ -1027,8 +1041,23 @@ function adsdefender_log_block(string $ip, string $reason = ''): void
         'blocked_at' => current_time('mysql'),
     ];
     $suppress = $wpdb->suppress_errors(true);
-    // Bảng cũ chưa có cột reason (migration chưa chạy) → vẫn ghi được phần còn lại
+    // Gộp: cùng IP + cùng lý do trong 1 giờ → 1 dòng, tăng số lần (hits). Bot quét 1000 request
+    // chỉ thành 1 dòng "×1000" thay vì 1000 dòng đẩy hết log khác ra khỏi giới hạn 10.000.
+    // blocked_at = lần gần nhất, first_at = lần đầu; url / UA = lần gần nhất.
+    $id = (int) $wpdb->get_var($wpdb->prepare(
+        "SELECT id FROM `{$table}` WHERE ip = %s AND reason = %s AND blocked_at >= %s ORDER BY id DESC LIMIT 1",
+        $ip, $row['reason'], date('Y-m-d H:i:s', current_time('timestamp') - HOUR_IN_SECONDS)));
+    if ($id && $wpdb->query($wpdb->prepare(
+            "UPDATE `{$table}` SET hits = hits + 1, blocked_at = %s, url = %s, user_agent = %s WHERE id = %d",
+            $row['blocked_at'], $row['url'], $row['user_agent'], $id))) {
+        $wpdb->suppress_errors($suppress);
+        return;
+    }
+    $row['first_at'] = $row['blocked_at'];
+    // Bảng cũ chưa có cột mới (migration chưa chạy) → vẫn ghi được phần còn lại
     if ($wpdb->insert($table, $row) === false) {
+        unset($row['first_at']);
+        if ($wpdb->insert($table, $row) !== false) { $wpdb->suppress_errors($suppress); return; }
         unset($row['reason']);
         $wpdb->insert($table, $row);
     }

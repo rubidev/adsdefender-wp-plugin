@@ -432,6 +432,18 @@ add_action('shutdown', function () {
     $chash  = $cflag = '';
 
     $suppress = $wpdb->suppress_errors(true);     // bảng chưa tạo → im lặng, không làm hỏng trang
+
+    // Chống ngập: 1 IP bắn hàng nghìn request (bot quét, đang bị chặn) → chỉ ghi tối đa 30 dòng /
+    // 10 phút (người thật 120). Không thì 1 con bot đẩy hết lịch sử khách thật ra khỏi giới hạn số
+    // dòng và ghi DB liên tục. Số lần chặn đầy đủ vẫn có ở Block Log (gộp ×N).
+    if ($ip !== '') {
+        $cap = $kind === 'human' ? 120 : 30;
+        $n   = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM (SELECT 1 FROM `{$table}` WHERE ip = %s AND created_at >= %s LIMIT %d) x",
+            $ip, date('Y-m-d H:i:s', current_time('timestamp') - 10 * MINUTE_IN_SECONDS), $cap));
+        if ($n >= $cap) { $wpdb->suppress_errors($suppress); return; }
+    }
+
     // Khách xem tiếp trang khác (referer nội bộ, URL không còn tham số) → kế thừa nguồn gốc
     // (Google Ads / Google tự nhiên / …) + chiến dịch / từ khoá của phiên (hoạt động gần nhất cùng IP
     // trong 30 phút); đánh dấu via=1 (không tính là click / lượt vào mới).

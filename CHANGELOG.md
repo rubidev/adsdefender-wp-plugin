@@ -1,6 +1,15 @@
 # AdsDefender — Changelog
 
 ```text
+ 2.5.135 CHONG NGAP LOG KHI BOT BAN HANG NGHIN REQUEST
+         - Block Log gop: cung IP + cung ly do trong 1 gio → 1 dong "×N lan" (thoi gian
+           = lan gan nhat, "tu HH:MM" = lan dau; URL / UA = lan gan nhat). Bot quet 1000
+           request chi con 1 dong thay vi 1000 dong day het log khac ra khoi gioi han
+           10.000. Dau trang ghi "X dong · Y lan chan"; Tong quan dem theo so lan
+         - Live Traffic: moi IP ghi toi da 30 dong / 10 phut neu la bot / bi chan (nguoi
+           that 120) → 1 con bot khong the day het lich su khach that, giam ghi DB
+         - Nang cap: them cot hits, first_at cho bang block log
+
  2.5.134 SUA: KHOA NHAM BOT GOOGLE ADS VA IP CUA CHINH SERVER
          - Google-Adwords-Instant / AdsBot (Google kiem tra trang dich quang cao) bi
            tinh "click lap lai" roi bi khoa → quang cao co the bi tu choi "trang dich
