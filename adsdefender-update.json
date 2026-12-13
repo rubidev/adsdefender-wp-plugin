@@ -1,9 +1,9 @@
 {
-  "version": "2.5.135",
-  "download_url": "https://github.com/rubidev/adsdefender-wp-plugin/releases/download/v2.5.135/adsdefender-2.5.135.zip",
-  "details_url": "https://github.com/rubidev/adsdefender-wp-plugin/releases/tag/v2.5.135",
+  "version": "2.6.0",
+  "download_url": "https://github.com/rubidev/adsdefender-wp-plugin/releases/download/v2.6.0/adsdefender-2.6.0.zip",
+  "details_url": "https://github.com/rubidev/adsdefender-wp-plugin/releases/tag/v2.6.0",
   "requires": "5.6",
   "tested": "6.8",
   "requires_php": "7.4",
-  "changelog": " 2.5.135 CHONG NGAP LOG KHI BOT BAN HANG NGHIN REQUEST\n         - Block Log gop: cung IP + cung ly do trong 1 gio → 1 dong \"×N lan\" (thoi gian\n           = lan gan nhat, \"tu HH:MM\" = lan dau; URL / UA = lan gan nhat). Bot quet 1000\n           request chi con 1 dong thay vi 1000 dong day het log khac ra khoi gioi han\n           10.000. Dau trang ghi \"X dong · Y lan chan\"; Tong quan dem theo so lan\n         - Live Traffic: moi IP ghi toi da 30 dong / 10 phut neu la bot / bi chan (nguoi\n           that 120) → 1 con bot khong the day het lich su khach that, giam ghi DB\n         - Nang cap: them cot hits, first_at cho bang block log\n 2.5.134 SUA: KHOA NHAM BOT GOOGLE ADS VA IP CUA CHINH SERVER\n         - Google-Adwords-Instant / AdsBot (Google kiem tra trang dich quang cao) bi\n           tinh \"click lap lai\" roi bi khoa → quang cao co the bi tu choi \"trang dich\n           khong hoat dong\". Nay: moi IP thuoc mang RIENG cua Google (khong gom Google\n           Cloud cho thue) khong bao gio bi khoa / gan click ao / dua vao danh sach\n           loai tru IP Google Ads; Live Traffic ghi \"Bot that\"\n         - Them UA google-adwords, google-ads-*, google-display-ads vao bot xac minh rDNS\n         - IP cua chinh server: server tu goi vao site 1 lan / ngay (ma bi mat, khong"
+  "changelog": " 2.6.0   BAN CHUYEN TIEP: TU CHUYEN SANG CANHCLICK 1.0\n         - Doi thuong hieu thanh CanhClick; bo donate; khong thay doi du lieu hay cai dat\n         - Tu tai va cai plugin CanhClick (thu muc canhclick/), chuyen plugin dang bat sang\n           CanhClick roi xoa thu muc adsdefender/. Loi thi van chay ban nay, thu lai sau"
 }
