@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Admin Activity Log
+ * CanhClick — Admin Activity Log
  *
  * Ghi lại mọi hành động quan trọng của admin:
  *   login_ok | login_fail | logout
@@ -134,7 +133,7 @@ add_action('updated_option', function (string $option, $old, $new) {
     if (!adsdefender_admin_log_enabled()) return;
     // Chỉ ghi các option quan trọng
     $tracked = [
-        'adsdefender_settings'        => 'AdsDefender Settings',
+        'adsdefender_settings'        => 'CanhClick Settings',
         'blogname'                    => 'Site Title',
         'blogdescription'             => 'Site Tagline',
         'siteurl'                     => 'Site URL',

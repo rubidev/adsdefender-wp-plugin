@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Chỉ cho đăng nhập từ Việt Nam
+ * CanhClick — Chỉ cho đăng nhập từ Việt Nam
  *
  * Trang đăng nhập (wp-login.php, URL ẩn của Hide Login) và mọi kênh xác thực của tài khoản
  * quản trị (XML-RPC, Application Password, form đăng nhập WooCommerce…) chỉ mở cho:
@@ -13,7 +12,7 @@
  *    nghìn IP sẽ đốt hết hạn mức, API chậm / sập thì hoặc khoá nhầm admin hoặc bỏ lọt)
  *  • Dịch vụ proxy lớn: Google (goog.json TRỪ dải Google Cloud cho thuê — bot hay thuê ở đó)
  *    và Cloudflare (ips-v4 / ips-v6)
- *  • IP whitelist và IP admin tạm (24h) sẵn có của AdsDefender
+ *  • IP whitelist và IP admin tạm (24h) sẵn có của CanhClick
  *  • Site sau Cloudflare mà chưa bật lấy IP thật: dùng header CF-IPCountry — chỉ tin khi
  *    REMOTE_ADDR thật sự là IP Cloudflare
  *

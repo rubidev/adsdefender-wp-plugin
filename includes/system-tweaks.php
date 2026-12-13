@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — System Tweaks
+ * CanhClick — System Tweaks
  *
  * Học từ Solid Security Pro / ITSEC_System_Tweaks + config-generators.php.
  *

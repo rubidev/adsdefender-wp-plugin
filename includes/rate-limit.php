@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Rate Limiting
+ * CanhClick — Rate Limiting
  *
  * Giới hạn số request mỗi IP trong cửa sổ thời gian (sliding window).
  * Dùng lại bảng adsdefender_brute_events để lưu request events.

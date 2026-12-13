@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Vị trí IP (IP2Location.io / ip-api.com)
+ * CanhClick — Vị trí IP (IP2Location.io / ip-api.com)
  *
  * Tra quốc gia / tỉnh / thành phố / nhà mạng + cờ di động / datacenter / proxy cho
  * các IP đang HIỂN THỊ trong trang quản trị (Live Traffic, log chặn…). Không tra

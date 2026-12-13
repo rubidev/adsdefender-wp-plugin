@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Security Event Log
+ * CanhClick — Security Event Log
  *
  * Bảng tập trung ghi mọi sự kiện bảo mật:
  *   brute_force | firewall | rate_limit | flood_404 | ip_block | visitor_block

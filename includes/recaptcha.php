@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — CAPTCHA Protection
+ * CanhClick — CAPTCHA Protection
  *
  * Hỗ trợ 3 provider:
  *  • Google reCAPTCHA v2 — checkbox "I'm not a robot"

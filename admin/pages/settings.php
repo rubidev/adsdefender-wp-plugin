@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -35,7 +34,7 @@ function adsdefender_settings_tab_modules(): void
             </label>
             <p style="margin:6px 0 0 24px;color:#666;font-size:13px"><?php echo esc_html($mod['desc']); ?></p>
             <?php if ($key === 'security'): ?>
-            <p style="margin:6px 0 0 24px;color:#996800;font-size:12px">Tắt module sẽ gỡ các rule hardening AdsDefender đã ghi vào <code>.htaccess</code>
+            <p style="margin:6px 0 0 24px;color:#996800;font-size:12px">Tắt module sẽ gỡ các rule hardening CanhClick đã ghi vào <code>.htaccess</code>
                 và trả lại URL đăng nhập mặc định nếu đang dùng Hide Login.</p>
             <?php elseif ($key === 'marketing'): ?>
             <p style="margin:6px 0 0 24px;color:#996800;font-size:12px">Mã tracking (GTM, TrackSG, Meta Pixel, Custom Scripts) vẫn tiếp tục chèn vào site —
@@ -46,7 +45,7 @@ function adsdefender_settings_tab_modules(): void
         <?php if ($can_edit): ?>
             <?php submit_button('💾 Lưu module'); ?>
         <?php else: ?>
-            <p style="color:#d63638">⛔ Chỉ AdsDefender Manager mới được thay đổi module.</p>
+            <p style="color:#d63638">⛔ Chỉ CanhClick Manager mới được thay đổi module.</p>
         <?php endif; ?>
     </form>
     <?php
@@ -55,7 +54,7 @@ function adsdefender_settings_tab_modules(): void
 add_action('admin_post_adsdefender_save_modules', function () {
     if (!current_user_can('manage_options')) wp_die('Không có quyền.');
     check_admin_referer('adsdefender_save_modules');
-    if (!adsdefender_is_manager()) wp_die('Chỉ AdsDefender Manager mới được thay đổi module.');
+    if (!adsdefender_is_manager()) wp_die('Chỉ CanhClick Manager mới được thay đổi module.');
 
     $posted = (array) ($_POST['modules'] ?? []);
     $mods   = [];
@@ -91,7 +90,7 @@ function adsdefender_settings_tab_blockpage(): void
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;max-width:1100px;align-items:start">
     <div>
     <p style="color:#555;margin-top:0">Trang khách nhìn thấy khi bị chặn — dùng chung cho click fraud, lockout, Firewall, Rate Limit, Honeypot.
-        Trang trả đúng mã HTTP (403 / 429), không bị Google index, không bị plugin cache lưu, và <strong>không</strong> hiển thị IP hay tên plugin.</p>
+        Trang trả đúng mã HTTP (403 / 429), không bị Google index, không bị plugin cache lưu, và <strong>không</strong> hiển thị IP của khách.</p>
     <?php adsdefender_settings_form_open('block_page'); ?>
     <table class="form-table">
         <tr>
@@ -115,7 +114,7 @@ function adsdefender_settings_tab_blockpage(): void
             <th>Dòng giới thiệu</th>
             <td><input type="hidden" name="adsdefender_settings[bp_promo]" value="0">
                 <label><input type="checkbox" name="adsdefender_settings[bp_promo]" value="1" <?php checked($promo); ?>>
-                Hiện dòng giới thiệu dịch vụ chặn click ảo <strong>saigon.pro</strong> ở cuối trang</label></td>
+                Hiện dòng "Website được bảo vệ bởi <strong>CanhClick</strong>" ở cuối trang</label></td>
         </tr>
     </table>
     <?php adsdefender_settings_form_close('💾 Lưu trang chặn'); ?>
@@ -155,7 +154,7 @@ function adsdefender_settings_tab_notify(): void
         update_option('adsdefender_telegram', $tg, false);
         // Test gửi nếu tick
         if (!empty($_POST['tg_test_send']) && !empty($tg['enabled'])) {
-            $ok = adsdefender_telegram_send('✅ <b>AdsDefender</b> — Kết nối Telegram thành công!');
+            $ok = adsdefender_telegram_send('✅ <b>CanhClick</b> — Kết nối Telegram thành công!');
             echo $ok
                 ? '<div class="notice notice-success is-dismissible"><p>✅ Đã lưu và gửi tin nhắn test thành công!</p></div>'
                 : '<div class="notice notice-warning is-dismissible"><p>✅ Đã lưu nhưng gửi test thất bại — kiểm tra Bot Token và Chat ID.</p></div>';
@@ -230,7 +229,7 @@ function adsdefender_page_update()
     $new_version   = sanitize_text_field($_GET['new_version'] ?? '');
 
     if (isset($_POST['adsdefender_check_update']) && check_admin_referer('adsdefender_check_update')) {
-        delete_transient('adsdefender_update_info');
+        delete_transient(adsdefender_update_cache_key());
     }
 
     $remote     = adsdefender_fetch_update_info();
@@ -344,15 +343,15 @@ function adsdefender_page_access()
 
     // Thông báo sau khi lưu
     if (!empty($_GET['updated'])) {
-        echo '<div class="notice notice-success is-dismissible"><p>✅ Đã cập nhật AdsDefender Manager.</p></div>';
+        echo '<div class="notice notice-success is-dismissible"><p>✅ Đã cập nhật CanhClick Manager.</p></div>';
     }
 
     // Lấy danh sách administrators
     $admins = get_users(['role__in' => ['administrator'], 'fields' => ['ID', 'user_login', 'display_name']]);
     ?>
     <div style="max-width:680px;margin-top:20px">
-      <h2>🔑 Phân quyền AdsDefender Manager</h2>
-      <p style="color:#555">Chỉ user được chọn mới có quyền <strong>lưu thay đổi cài đặt AdsDefender</strong>.
+      <h2>🔑 Phân quyền CanhClick Manager</h2>
+      <p style="color:#555">Chỉ user được chọn mới có quyền <strong>lưu thay đổi cài đặt CanhClick</strong>.
          Các admin khác vẫn xem được nhưng không thể lưu.</p>
 
       <div style="background:#fff;border:1px solid #ccd0d4;border-radius:4px;padding:20px;margin-bottom:20px">
@@ -369,7 +368,7 @@ function adsdefender_page_access()
             <td><code><?php echo esc_html($u->user_login); ?></code></td>
             <td>
               <?php if ($is_current_mgr): ?>
-                <span style="color:#2e7d32;font-weight:600">✅ AdsDefender Manager</span>
+                <span style="color:#2e7d32;font-weight:600">✅ CanhClick Manager</span>
               <?php else: ?>
                 <span style="color:#888">— Chỉ xem</span>
               <?php endif; ?>
@@ -406,7 +405,7 @@ function adsdefender_page_access()
       </form>
       <?php else: ?>
       <div class="notice notice-warning" style="margin:0">
-        <p>⚠️ Bạn không phải AdsDefender Manager — không thể thay đổi phân quyền.
+        <p>⚠️ Bạn không phải CanhClick Manager — không thể thay đổi phân quyền.
            Vui lòng đăng nhập bằng tài khoản Manager để chỉnh sửa.</p>
       </div>
       <?php endif; ?>
@@ -418,7 +417,7 @@ function adsdefender_page_access()
 add_action('admin_post_adsdefender_save_manager', function () {
     if (!current_user_can('manage_options')) wp_die('Không có quyền.');
     check_admin_referer('adsdefender_manager_nonce');
-    if (!adsdefender_is_manager()) wp_die('Chỉ AdsDefender Manager mới được thay đổi phân quyền.');
+    if (!adsdefender_is_manager()) wp_die('Chỉ CanhClick Manager mới được thay đổi phân quyền.');
     $new_uid = (int)($_POST['adsdefender_manager_uid'] ?? 0);
     adsdefender_set_manager_user($new_uid);
     wp_safe_redirect(adsdefender_admin_url('adsdefender-settings', 'access', ['updated' => 1]));

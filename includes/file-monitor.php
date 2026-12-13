@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — File Change Detection
+ * CanhClick — File Change Detection
  *
  * Scan định kỳ các file WP quan trọng, so sánh hash SHA-256 với baseline.
  * Alert khi có file mới, bị sửa, hoặc bị xóa.

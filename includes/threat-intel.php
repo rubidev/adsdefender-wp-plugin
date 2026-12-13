@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Threat Intel
+ * CanhClick — Threat Intel
  *
  * Đồng bộ hằng ngày các danh sách IP độc hại CÔNG KHAI, MIỄN PHÍ, KHÔNG CẦN KEY:
  *

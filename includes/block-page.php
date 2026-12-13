@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Trang chặn dùng chung
+ * CanhClick — Trang chặn dùng chung
  *
  * MỌI nguồn chặn (click fraud, lockout, firewall, rate limit, honeypot, ẩn trang
  * đăng nhập) trả lời qua adsdefender_block_response():
@@ -14,8 +13,9 @@
  *  • Render tại chỗ, KHÔNG chuyển hướng → không thể có vòng lặp redirect, không
  *    cần file tĩnh trong thư mục gốc.
  *  • noindex + no-store: không bị Google index, không bị plugin cache lưu lại.
- *  • Giọng trung tính, không hiện IP/User-Agent, không nhắc tên plugin. Thay vào
- *    đó là MÃ THAM CHIẾU: khách gửi mã cho chủ site, admin tra ra IP ở
+ *  • Giọng trung tính, không hiện IP/User-Agent. Tên CanhClick chỉ có ở dòng
+ *    giới thiệu cuối trang (bp_promo, tắt được), không bao giờ có ở trang 404
+ *    của Hide Login. Thay vào đó là MÃ THAM CHIẾU: khách gửi mã cho chủ site, admin tra ra IP ở
  *    Chống Click Fraud → Sync & Kiểm tra để gỡ chặn nếu nhầm.
  *  • Request không phải trang HTML (AJAX, REST, API) nhận văn bản ngắn.
  */
@@ -234,7 +234,7 @@ p.msg{font-size:15px;color:#52606d;margin:0 auto;max-width:420px}
   <?php endif; ?>
 
   <?php if ($promo && $reason !== 'not_found'): ?>
-  <div class="promo">Bạn đang chạy Google Ads? <a href="https://saigon.pro" target="_blank" rel="noopener">saigon.pro</a> cung cấp dịch vụ chặn click ảo, bad click tự động — bảo vệ ngân sách quảng cáo hiệu quả.</div>
+  <div class="promo">Website được bảo vệ bởi <a href="https://saigon.pro/canhclick/" target="_blank" rel="noopener">CanhClick</a> — chặn click ảo, chặn bot, bảo vệ ngân sách Google Ads.</div>
   <?php endif; ?>
 </main>
 </body>

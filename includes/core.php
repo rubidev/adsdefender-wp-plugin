@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -22,12 +21,12 @@ add_action('update_option_adsdefender_settings', function () {
 
 add_action('plugins_loaded', function () {
     $installed = get_option('adsdefender_db_version', '0');
-    if (version_compare($installed, ADSDEFENDER_VERSION, '>=')) return;
+    if (version_compare($installed, ADSDEFENDER_DB_SCHEMA, '>=')) return;
 
     // Chạy tất cả migration theo thứ tự version
     adsdefender_run_migrations($installed);
 
-    update_option('adsdefender_db_version', ADSDEFENDER_VERSION, false);
+    update_option('adsdefender_db_version', ADSDEFENDER_DB_SCHEMA, false);
 }, 5);
 
 function adsdefender_run_migrations(string $from): void
@@ -1085,7 +1084,7 @@ function adsdefender_block_visitor(string $action, array $opts): void
                 if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
                 nocache_headers();
                 header('X-Robots-Tag: noindex, nofollow', true);
-                wp_redirect($url, 302, 'AdsDefender');
+                wp_redirect($url, 302, 'CanhClick');
                 exit;
             }
             adsdefender_block_response('fraud', 403);
@@ -1655,7 +1654,7 @@ add_action('wp_ajax_adsdefender_detect_tracking', function () {
     $home_url = home_url('/');
     $resp = wp_remote_get($home_url, [
         'timeout'    => 15,
-        'user-agent' => 'Mozilla/5.0 (compatible; AdsDefender-Scanner/1.0)',
+        'user-agent' => 'Mozilla/5.0 (compatible; CanhClick-Scanner/1.0)',
         'sslverify'  => adsdefender_sslverify(),
     ]);
 
