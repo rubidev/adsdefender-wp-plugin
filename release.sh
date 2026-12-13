@@ -16,6 +16,7 @@
 # --bridge. Push adsdefender-update.json lên main là 19 site cũ tự cập nhật ngay.
 
 set -euo pipefail
+export PYTHONUTF8=1   # Windows: tránh lỗi cp1252 khi Python in tiếng Việt / ký tự →
 cd "$(dirname "$0")"
 
 REPO="rubidev/adsdefender-wp-plugin"
