@@ -46,19 +46,20 @@ không mất cài đặt, không sinh plugin thứ hai.
 | `release.sh` | Comment, tag message, tiêu đề GitHub release | CanhClick (tên ZIP `adsdefender-x.y.z.zip` và thư mục `adsdefender/` giữ) |
 | `CHANGELOG.md` | Tiêu đề | `CanhClick — Changelog`, thêm mục 2.6.0 |
 
-### TrackSG ở chỗ hiển thị → CanhClick
+### Trang chặn 403 / 429
 
-| Vị trí | Nội dung |
-|---|---|
-| `admin/pages/marketing.php` | Nhãn `TrackSG (Matomo)`, kết quả "Tự phát hiện", 2 tiêu đề xem trước, bảng thứ tự chèn script |
-| `admin/pages/settings.php` | Cảnh báo khi tắt module Marketing (2 chỗ) |
-| `includes/contact-bar.php` | Nhãn ô `TrackSG Event`; comment trong JS inline gửi tới khách |
-| `includes/utm.php` | Comment trong JS inline gửi tới khách |
-| `includes/scripts.php` | Comment HTML `<!-- TrackSG -->` / `<!-- End TrackSG -->` trong mã nguồn trang |
-| `includes/core.php` | Thông báo AJAX dò tracking `TrackSG: <id>` |
+| Vị trí | Trước | Sau |
+|---|---|---|
+| `includes/block-page.php` | Dòng giới thiệu cuối trang (`bp_promo`): "Bạn đang chạy Google Ads? saigon.pro cung cấp dịch vụ…" | "Website được bảo vệ bởi **CanhClick** — chặn click ảo, chặn bot, bảo vệ ngân sách Google Ads." (link `https://saigon.pro/canhclick/`) |
+| `admin/pages/settings.php` | Nhãn checkbox "dòng giới thiệu saigon.pro", mô tả "không hiển thị IP hay tên plugin" | Nhãn mới theo CanhClick; mô tả "không hiển thị IP của khách" |
 
-Giữ nguyên: biến, option, key JSON, id HTML (`tracksg_id`, `tracksg_enabled`, `tracksg_enabled_cb`,
-`adsdefender_render_tracksg_*`), comment PHP không gửi ra trình duyệt.
+- Dòng này **mặc định bật** (site chưa từng lưu `bp_promo` cũng hiện). Site nào admin đã tự tắt thì vẫn tắt.
+- Trang **404 của Hide Login không có** dòng này, để không lộ trang đăng nhập đã ẩn.
+- Không thêm cài đặt mới, không đổi cấu trúc trang.
+
+### TrackSG: giữ nguyên (chủ repo quyết định "giữ tạm")
+
+Mọi chữ "TrackSG" giữ như bản 2.5.135, cả ở chỗ hiển thị lẫn định danh.
 
 ## 3. Cố ý giữ nguyên (định danh, đổi là hỏng site)
 
@@ -81,30 +82,26 @@ Giữ nguyên: biến, option, key JSON, id HTML (`tracksg_id`, `tracksg_enabled
 
 ## 4. Mục trong yêu cầu không áp dụng được
 
-- **Trang chặn 403 / `adsdefender-blocked.html`**: từ 2.5.122 plugin không còn tạo file tĩnh này.
-  Trang chặn render tại chỗ (`includes/block-page.php`) và **cố ý không nhắc tên plugin**: chỉ có
-  tiêu đề, lời nhắn admin tự đặt và mã tham chiếu. Vì vậy trang chặn sẽ **không** hiện chữ
-  CanhClick. Mình không thêm tên vào để tránh thêm tính năng trong nhánh này (xem câu hỏi 1).
+- **File `adsdefender-blocked.html`**: từ 2.5.122 plugin không còn tạo file tĩnh này. Trang chặn được dựng
+  tại chỗ trong `includes/block-page.php`, và chữ CanhClick được thêm vào đó (xem mục 2).
 - **Email, CSV, Security Log, Block Log, Live Traffic**: không chứa tên thương hiệu, không có gì để đổi.
 - **README**: repo không có README.
 
-## 5. Câu hỏi cho chủ repo
+## 5. Quyết định của chủ repo
 
-1. Trang chặn 403 hiện tại không ghi tên plugin (theo thiết kế, giấu công cụ bảo vệ với bot).
-   Có muốn thêm chữ "CanhClick" vào trang chặn không? Nếu có thì làm ở nhánh riêng.
-2. Lịch sử trong `CHANGELOG.md` (các bản ≤ 2.5.135) còn chữ AdsDefender và một dòng nhắc
-   "Ung ho (PayPal)" ở mục 2.5.x. Mình để nguyên vì là ghi chép lịch sử và file này không nằm trong
-   ZIP. Chỉ 16 dòng đầu vào JSON update, tức chỉ mục 2.6.0. Có cần viết lại lịch sử không?
-3. Đổi "TrackSG" thành "CanhClick" làm nhãn mã tracking Matomo thành "CanhClick (Matomo)".
-   Nếu TrackSG là tên dịch vụ tracking riêng (track.saigon.pro) muốn giữ, cần hoàn lại 6 file ở mục TrackSG.
-4. User-Agent gửi tới Sucuri và nguồn danh sách spam đổi từ `AdsDefender/x` sang `CanhClick/x`.
-   Nếu có bên nào whitelist theo UA cũ thì cần báo họ.
+1. Thêm CanhClick vào trang chặn: **có**. Đã làm qua dòng giới thiệu `bp_promo` (mục 2).
+2. Viết lại version/changelog bắt đầu từ "CanhClick ver 1": **đang chờ chốt cách đánh số**, vì version đang
+   dùng để so sánh khi tự cập nhật và khi chạy migration (xem PR).
+3. TrackSG: **giữ tạm**. Đã hoàn lại toàn bộ.
+4. User-Agent: **giữ `CanhClick/x`**. Hai nơi nhận UA (danh sách spam trên GitHub raw, API Sucuri SiteCheck)
+   là dịch vụ public, không lọc theo UA.
 
 ## 6. Kiểm tra
 
 | # | Kiểm tra | Kết quả |
 |---|---|---|
 | 1 | `php -l` 34 file, PHP 8.4.24 | ✅ không lỗi |
+| 1 | Dựng trang chặn bằng CLI (giả lập hàm WP) | ✅ fraud / firewall / rate_limit có 1 dòng CanhClick; not_found không có |
 | 1 | `php -l` PHP 7.4 và 8.3 | ⏳ chưa chạy (máy dev không có, Docker chưa bật). Thay đổi chỉ là chuỗi/comment, không thêm cú pháp mới |
 | 2 | `grep -rniE "ads ?defender"`, bỏ định danh | ✅ chỉ còn các mục ở bảng 3 (ngoài lịch sử CHANGELOG và file này) |
 | 2 | `paypal` / `donate` | ✅ chỉ còn whitelist domain của bộ quét (ngoài lịch sử CHANGELOG và file này) |
@@ -125,7 +122,7 @@ Thử **cả hai** đường: 2.5.121 → 2.6.0 (4 site đang ở bản này) v�
 - [ ] `wp option get adsdefender_manual_ips`, `adsdefender_modules`, `adsdefender_telegram` còn nguyên
 - [ ] `wp db query "SHOW TABLES LIKE '%adsdefender%'"` đủ bảng, số dòng không đổi
 - [ ] Bấm "Sync ngay" → `wp option get adsdefender_last_error` rỗng, `adsdefender_last_sync` mới
-- [ ] Trang chặn 403 hoạt động (thêm IP test vào chặn thủ công); `.htaccess` không có khối `AdsDefender-SystemTweaks` bị nhân đôi
+- [ ] Trang chặn 403 hoạt động và có dòng "được bảo vệ bởi CanhClick" (thêm IP test vào chặn thủ công); `.htaccess` không có khối `AdsDefender-SystemTweaks` bị nhân đôi
 - [ ] `wp cron event list | grep adsdefender`: đủ cron, không có cron mồ côi
 - [ ] Mở mọi trang admin của plugin: không lỗi PHP (`debug.log`), không lỗi console, không còn chữ AdsDefender
 - [ ] Gửi Telegram thử: tin nhắn ghi CanhClick

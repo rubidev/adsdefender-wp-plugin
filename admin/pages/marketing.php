@@ -68,7 +68,7 @@ function adsdefender_page_scripts()
             'id_field'    => 'tracksg_id',
             'id_val'      => $tracksg_id,
             'enabled'     => $tracksg_enabled,
-            'label'       => 'CanhClick (Matomo)',
+            'label'       => 'TrackSG (Matomo)',
             'icon'        => '📊',
             'placeholder' => '54',
             'desc'        => 'Site ID tại track.saigon.pro › Cài đặt › Site',
@@ -180,7 +180,7 @@ function adsdefender_page_scripts()
                         }
                         if (d.tracksg_id) {
                             var inp3 = document.getElementById('tracksg_id');
-                            if (inp3) { inp3.value = d.tracksg_id; filled.push('CanhClick'); }
+                            if (inp3) { inp3.value = d.tracksg_id; filled.push('TrackSG'); }
                             var cb3 = document.getElementById('tracksg_enabled_cb');
                             if (cb3 && !cb3.checked) { cb3.checked = true; }
                         }
@@ -210,11 +210,11 @@ function adsdefender_page_scripts()
             <?php endif; ?>
             <?php if ($tracksg_id && $tracksg_enabled): ?>
             <details style="margin-top:4px">
-                <summary style="cursor:pointer;font-size:13px;color:#1a7a4a">📊 CanhClick — <code>&lt;head&gt;</code></summary>
+                <summary style="cursor:pointer;font-size:13px;color:#1a7a4a">📊 TrackSG — <code>&lt;head&gt;</code></summary>
                 <pre style="font-size:11px;background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:4px;overflow-x:auto;margin-top:8px;white-space:pre-wrap"><?php echo esc_html(adsdefender_render_tracksg_head($tracksg_id)); ?></pre>
             </details>
             <details style="margin-top:4px">
-                <summary style="cursor:pointer;font-size:13px;color:#1a7a4a">📊 CanhClick — noscript sau <code>&lt;body&gt;</code></summary>
+                <summary style="cursor:pointer;font-size:13px;color:#1a7a4a">📊 TrackSG — noscript sau <code>&lt;body&gt;</code></summary>
                 <pre style="font-size:11px;background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:4px;overflow-x:auto;margin-top:8px;white-space:pre-wrap"><?php echo esc_html(adsdefender_render_tracksg_noscript($tracksg_id)); ?></pre>
             </details>
             <?php endif; ?>
@@ -269,7 +269,7 @@ function adsdefender_page_scripts()
     <table class="widefat" style="max-width:760px">
         <thead><tr><th>Vị trí</th><th>Inject gì</th><th>Hook</th></tr></thead>
         <tbody>
-            <tr><td><strong>&lt;head&gt;</strong></td><td>GTM script → CanhClick script → Header Scripts</td><td><code>wp_head</code> p=1</td></tr>
+            <tr><td><strong>&lt;head&gt;</strong></td><td>GTM script → TrackSG script → Header Scripts</td><td><code>wp_head</code> p=1</td></tr>
             <tr><td><strong>Sau &lt;body&gt;</strong></td><td>GTM noscript → Body Top Scripts</td><td><code>wp_body_open</code> p=1</td></tr>
             <tr><td><strong>Body Bottom</strong></td><td>Body Bottom Scripts</td><td><code>wp_footer</code> p=1</td></tr>
             <tr><td><strong>Trước &lt;/body&gt;</strong></td><td>Footer Scripts</td><td><code>wp_footer</code> p=99</td></tr>

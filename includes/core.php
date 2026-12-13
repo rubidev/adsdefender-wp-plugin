@@ -1708,7 +1708,7 @@ add_action('wp_ajax_adsdefender_detect_tracking', function () {
     $msgs = [];
     if ($gtm_id)     $msgs[] = "GTM: {$gtm_id}";
     if ($pixel_id)   $msgs[] = "Pixel: {$pixel_id}";
-    if ($tracksg_id) $msgs[] = "CanhClick: {$tracksg_id}";
+    if ($tracksg_id) $msgs[] = "TrackSG: {$tracksg_id}";
 
     if (empty($found)) {
         wp_send_json_success([

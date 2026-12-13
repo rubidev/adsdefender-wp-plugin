@@ -51,7 +51,7 @@ height=\"0\" width=\"0\" style=\"display:none;visibility:hidden\"></iframe></nos
 
 function adsdefender_render_tracksg_head(string $tracksg_id): string
 {
-    return "<!-- CanhClick -->
+    return "<!-- TrackSG -->
 <script>
   var _paq = window._paq = window._paq || [];
   _paq.push(['enableHeartBeatTimer', 15]);
@@ -70,7 +70,7 @@ function adsdefender_render_tracksg_head(string $tracksg_id): string
     g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
   })();
 </script>
-<!-- End CanhClick -->";
+<!-- End TrackSG -->";
 }
 
 function adsdefender_render_tracksg_noscript(string $tracksg_id): string

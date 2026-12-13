@@ -37,8 +37,8 @@ function adsdefender_settings_tab_modules(): void
             <p style="margin:6px 0 0 24px;color:#996800;font-size:12px">Tắt module sẽ gỡ các rule hardening CanhClick đã ghi vào <code>.htaccess</code>
                 và trả lại URL đăng nhập mặc định nếu đang dùng Hide Login.</p>
             <?php elseif ($key === 'marketing'): ?>
-            <p style="margin:6px 0 0 24px;color:#996800;font-size:12px">Mã tracking (GTM, CanhClick, Meta Pixel, Custom Scripts) vẫn tiếp tục chèn vào site —
-                CanhClick là nguồn dữ liệu để phát hiện click fraud.</p>
+            <p style="margin:6px 0 0 24px;color:#996800;font-size:12px">Mã tracking (GTM, TrackSG, Meta Pixel, Custom Scripts) vẫn tiếp tục chèn vào site —
+                TrackSG là nguồn dữ liệu để phát hiện click fraud.</p>
             <?php endif; ?>
         </div>
         <?php endforeach; ?>
@@ -90,7 +90,7 @@ function adsdefender_settings_tab_blockpage(): void
     <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;max-width:1100px;align-items:start">
     <div>
     <p style="color:#555;margin-top:0">Trang khách nhìn thấy khi bị chặn — dùng chung cho click fraud, lockout, Firewall, Rate Limit, Honeypot.
-        Trang trả đúng mã HTTP (403 / 429), không bị Google index, không bị plugin cache lưu, và <strong>không</strong> hiển thị IP hay tên plugin.</p>
+        Trang trả đúng mã HTTP (403 / 429), không bị Google index, không bị plugin cache lưu, và <strong>không</strong> hiển thị IP của khách.</p>
     <?php adsdefender_settings_form_open('block_page'); ?>
     <table class="form-table">
         <tr>
@@ -114,7 +114,7 @@ function adsdefender_settings_tab_blockpage(): void
             <th>Dòng giới thiệu</th>
             <td><input type="hidden" name="adsdefender_settings[bp_promo]" value="0">
                 <label><input type="checkbox" name="adsdefender_settings[bp_promo]" value="1" <?php checked($promo); ?>>
-                Hiện dòng giới thiệu dịch vụ chặn click ảo <strong>saigon.pro</strong> ở cuối trang</label></td>
+                Hiện dòng "Website được bảo vệ bởi <strong>CanhClick</strong>" ở cuối trang</label></td>
         </tr>
     </table>
     <?php adsdefender_settings_form_close('💾 Lưu trang chặn'); ?>

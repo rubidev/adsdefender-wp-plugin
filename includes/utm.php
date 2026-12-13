@@ -243,7 +243,7 @@ function adContactHit(type, label){
  try {
   if (!window.adUTM || !window.adUTM.sid) return;
 
-  /* Matomo / CanhClick */
+  /* Matomo / TrackSG */
   if (typeof _paq !== 'undefined') {
     _paq.push(['trackEvent', 'Contact', 'Click', type + ':' + label]);
   }
