@@ -21,12 +21,12 @@ add_action('update_option_adsdefender_settings', function () {
 
 add_action('plugins_loaded', function () {
     $installed = get_option('adsdefender_db_version', '0');
-    if (version_compare($installed, ADSDEFENDER_VERSION, '>=')) return;
+    if (version_compare($installed, ADSDEFENDER_DB_SCHEMA, '>=')) return;
 
     // Chạy tất cả migration theo thứ tự version
     adsdefender_run_migrations($installed);
 
-    update_option('adsdefender_db_version', ADSDEFENDER_VERSION, false);
+    update_option('adsdefender_db_version', ADSDEFENDER_DB_SCHEMA, false);
 }, 5);
 
 function adsdefender_run_migrations(string $from): void

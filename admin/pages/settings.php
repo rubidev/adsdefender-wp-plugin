@@ -229,7 +229,7 @@ function adsdefender_page_update()
     $new_version   = sanitize_text_field($_GET['new_version'] ?? '');
 
     if (isset($_POST['adsdefender_check_update']) && check_admin_referer('adsdefender_check_update')) {
-        delete_transient('adsdefender_update_info');
+        delete_transient(adsdefender_update_cache_key());
     }
 
     $remote     = adsdefender_fetch_update_info();

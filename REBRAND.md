@@ -1,8 +1,62 @@
-# Đổi thương hiệu AdsDefender → CanhClick (v2.6.0)
+# CanhClick 1.0 — đổi thương hiệu và chuyển thư mục
 
-Nhánh `rebrand-canhclick`. Chỉ đổi chữ người dùng nhìn thấy. Mọi định danh nội bộ giữ nguyên
-để 19 site đang chạy (bản 2.5.121 và 2.5.135) tự cập nhật lên 2.6.0 như một bản vá thường,
-không mất cài đặt, không sinh plugin thứ hai.
+Nhánh `rebrand-canhclick`. Plugin đổi tên thành **CanhClick**, nằm ở thư mục mới `canhclick/`,
+đánh số lại từ **1.0.0**. 19 site đang chạy AdsDefender (4 site bản 2.5.121, còn lại 2.5.135) tự
+chuyển sang qua một **bản chuyển tiếp AdsDefender 2.6.0**, không ai phải đăng nhập từng site,
+giữ nguyên cài đặt, dữ liệu và lịch đồng bộ Matomo.
+
+## 0. Kiến trúc
+
+Một mã nguồn, hai file chính, hai gói ZIP (`release.sh` đóng gói, mỗi gói bỏ file chính của gói kia):
+
+| | Gói CanhClick | Gói bản chuyển tiếp |
+|---|---|---|
+| ZIP / thư mục | `canhclick-1.0.0.zip` → `canhclick/` | `adsdefender-2.6.0.zip` → `adsdefender/` |
+| File chính | `canhclick.php` (Version 1.0.0) | `adsdefender.php` (Version 2.6.0) |
+| Kênh cập nhật | `canhclick-update.json` (mới) | `adsdefender-update.json` (kênh 19 site đang đọc) |
+| Tag GitHub | `canhclick-v1.0.0` | `v2.6.0` |
+| `ADSDEFENDER_IS_BRIDGE` | false | true |
+
+- File chính chỉ khai báo `ADSDEFENDER_MAIN_FILE`, `ADSDEFENDER_VERSION`, `ADSDEFENDER_IS_BRIDGE`,
+  `ADSDEFENDER_UPDATE_URL` rồi nạp `includes/bootstrap.php` (hằng số, bộ nạp module, activation hooks
+  — chuyển nguyên từ `adsdefender.php` cũ).
+- Bên trong **vẫn dùng** bảng, option, transient, cron, REST, cookie, slug trang admin, hàm `adsdefender_*`.
+  Nhờ vậy không phải chép dữ liệu. Đổi các tên này là việc riêng, sau này.
+- Hai file chính cùng chặn chạy trùng: bản nạp sau thấy `ADSDEFENDER_DIR` đã có thì không nạp gì
+  (CanhClick hiện thông báo "đang chờ"). Thiếu bước này, trùng tên hàm sẽ làm sập site.
+
+### Thay đổi code bắt buộc để chạy được ở thư mục mới (không phải tính năng mới)
+
+| Chỗ | Trước | Sau | Vì sao |
+|---|---|---|---|
+| `includes/core.php` mốc migration DB | so `adsdefender_db_version` với `ADSDEFENDER_VERSION` | so với `ADSDEFENDER_DB_SCHEMA` = `2.6.0` | Site cũ đã ghi `2.5.x`; so với `1.0.0` thì migration mới không bao giờ chạy |
+| `includes/update.php` cache transient | `adsdefender_update_info` | `adsdefender_update_info_<md5 kênh>` | Không thì CanhClick 1.0 đọc nhầm "2.6.0" của bản chuyển tiếp, tưởng có bản mới và tự "cập nhật" ngược |
+| `includes/update.php` slug, đổi tên thư mục khi giải nén, thư mục fallback | `'adsdefender'` viết cứng | `ADSDEFENDER_PLUGIN_DIRNAME` | Cập nhật sau này của CanhClick phải ghi vào `canhclick/` |
+| `admin/common.php` link ở trang Plugins | `plugin_basename(… 'adsdefender.php')` | `ADSDEFENDER_PLUGIN_SLUG` | |
+| `includes/bootstrap.php` kích hoạt | chỉ chạy trong hook kích hoạt | `adsdefender_activate_tasks()`; chạy lại một lần (admin/cron) khi đường dẫn file chính đổi | Bản chuyển tiếp bật CanhClick bằng cách sửa option, không qua hook kích hoạt |
+| `release.sh` | một gói `adsdefender/` | hai gói, chế độ `--bridge`, `--build DIR` | |
+
+## 0b. Luồng chuyển đổi (`includes/migrate.php`)
+
+1. Site cũ (2.5.121 / 2.5.135) tự cập nhật lên **AdsDefender 2.6.0** qua `adsdefender-update.json`, như mọi bản vá.
+   Bản này chạy đầy đủ chức năng, chạy các migration 2.5.122 → 2.5.135 nếu còn thiếu.
+2. Bản chuyển tiếp hẹn một cron (sau ~30 giây): đọc `canhclick-update.json`, chỉ nhận `download_url` dạng
+   `https://github.com/…`, tải ZIP, giải nén vào `wp-content/upgrade/`, kiểm tra có `canhclick/canhclick.php`
+   header `Plugin Name: CanhClick`, version ≥ 1.0.0, có `includes/bootstrap.php`, không lẫn `adsdefender.php`,
+   rồi đặt vào `plugins/canhclick/`. Đã có sẵn bản hợp lệ thì bỏ qua bước tải.
+3. Sửa thẳng option `active_plugins` (multisite bật toàn mạng: `active_sitewide_plugins`): bỏ
+   `adsdefender/adsdefender.php`, thêm `canhclick/canhclick.php`. **Không** gọi `deactivate_plugins()`,
+   vì hook tắt plugin xoá cron đồng bộ và gỡ rule `.htaccess`. Giữ lựa chọn "tự cập nhật" của WordPress.
+4. Request kế tiếp chỉ nạp CanhClick. Ở request admin hoặc cron đầu tiên, CanhClick làm lại việc kích hoạt
+   (tạo bảng nếu thiếu, cron, cấu hình cache, `.htaccess`, flush rewrite), xoá thư mục `adsdefender/`
+   (chỉ khi nó không còn bật và header đúng là plugin này), xoá cron chuyển đổi, hiện thông báo
+   "Đã chuyển sang CanhClick 1.0.0" một lần.
+5. **Lỗi ở bất kỳ bước nào** (chưa có bản phát hành, mạng, sai host, ZIP hỏng, hosting cần FTP):
+   site vẫn chạy bản chuyển tiếp, admin thấy thông báo lỗi và nút "Thử ngay", tự thử lại sau
+   30 phút → 1 → 2 → 4 → 8 → 12 giờ.
+6. Multisite bật plugin theo từng site: không tự chuyển (báo admin chuyển bằng tay), kiểm tra trước khi tải.
+
+Trạng thái lưu ở option `adsdefender_cc_migration` (`state`: pending → swapped → done, `error`, `tries`, `next`).
 
 ## 1. Kết quả kiểm kê trước khi sửa
 
@@ -19,12 +73,12 @@ không mất cài đặt, không sinh plugin thứ hai.
 
 | Vị trí | Trước | Sau |
 |---|---|---|
-| `adsdefender.php` header | `Plugin Name: AdsDefender` | `Plugin Name: CanhClick` |
-| `adsdefender.php` header | `Plugin URI: https://saigon.pro` | `https://saigon.pro/canhclick/` |
-| `adsdefender.php` header | Description 2 dòng (WP chỉ đọc dòng đầu) | `Chặn click ảo, chặn bot, lọc spam, bảo vệ website và ngân sách Google Ads.` |
-| `adsdefender.php` header | `Donate link: …paypal…` | Xoá |
-| `adsdefender.php` | `Version` + `ADSDEFENDER_VERSION` = 2.5.135 | 2.6.0 |
-| `adsdefender.php` | Admin notice "thiếu file" (2 chỗ) | CanhClick |
+| `canhclick.php` header (file chính mới) | `Plugin Name: AdsDefender` | `Plugin Name: CanhClick` |
+| `canhclick.php` header | `Plugin URI: https://saigon.pro` | `https://saigon.pro/canhclick/` |
+| `canhclick.php` header | Description 2 dòng (WP chỉ đọc dòng đầu) | `Chặn click ảo, chặn bot, lọc spam, bảo vệ website và ngân sách Google Ads.` |
+| `canhclick.php` header | `Donate link: …paypal…` | Xoá |
+| `canhclick.php` / `adsdefender.php` | `Version` + `ADSDEFENDER_VERSION` = 2.5.135 | CanhClick **1.0.0**; bản chuyển tiếp 2.6.0 |
+| `includes/bootstrap.php` | Admin notice "thiếu file" (2 chỗ) | CanhClick |
 | 34 file PHP, dòng 3–4 | `AdsDefender — Copyright…` + `Ủng hộ tác giả (Donate): paypal…` | `CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro` |
 | `admin/common.php` | Hằng `ADSDEFENDER_DONATE_URL` | Xoá |
 | `admin/common.php` | Link "❤ Ủng hộ (PayPal)" ở trang Plugins | Xoá |
@@ -43,8 +97,8 @@ không mất cài đặt, không sinh plugin thứ hai.
 | `includes/core.php` | UA khi plugin tự tải trang chủ để dò GTM/Pixel (hiện trong Live Traffic của site) | `CanhClick-Scanner/1.0` |
 | `includes/comment-security.php`, `includes/malware-scanner.php` | UA gọi danh sách spam / Sucuri SiteCheck | `CanhClick/<version>` |
 | Docblock tiêu đề module trong `includes/*.php` | `AdsDefender — <module>` | `CanhClick — <module>` (chỉ comment) |
-| `release.sh` | Comment, tag message, tiêu đề GitHub release | CanhClick (tên ZIP `adsdefender-x.y.z.zip` và thư mục `adsdefender/` giữ) |
-| `CHANGELOG.md` | Tiêu đề | `CanhClick — Changelog`, thêm mục 2.6.0 |
+| `release.sh` | Comment, tag message, tiêu đề GitHub release | CanhClick; đóng được hai gói (xem mục 5) |
+| `CHANGELOG.md` | Lịch sử AdsDefender | Bắt đầu lại từ **CanhClick 1.0.0**; lịch sử cũ chuyển sang `dev/CHANGELOG-adsdefender.md` (không vào ZIP) |
 
 ### Trang chặn 403 / 429
 
@@ -61,75 +115,93 @@ không mất cài đặt, không sinh plugin thứ hai.
 
 Mọi chữ "TrackSG" giữ như bản 2.5.135, cả ở chỗ hiển thị lẫn định danh.
 
-## 3. Cố ý giữ nguyên (định danh, đổi là hỏng site)
+## 3. Giữ nguyên (định danh nội bộ)
 
-| Thứ | Vị trí | Lý do |
-|---|---|---|
-| Thư mục `adsdefender/`, file `adsdefender.php`, `ADSDEFENDER_PLUGIN_SLUG` | toàn plugin, `release.sh` | WordPress nhận diện plugin bằng `adsdefender/adsdefender.php` |
-| Filter `upgrader_source_selection`, `slug => 'adsdefender'`, `id => 'adsdefender/adsdefender'` | `includes/update.php` | Cơ chế tự cập nhật |
-| `ADSDEFENDER_UPDATE_URL`, `Update URI`, tên repo | `adsdefender.php` | Nguồn cập nhật của 19 site |
-| Tiền tố hàm/hằng `adsdefender_*` / `ADSDEFENDER_*`, hook, action AJAX, nonce | toàn plugin | Nội bộ |
-| Tên bảng DB `adsdefender_*` | toàn plugin | Dữ liệu cũ |
-| Option / transient `adsdefender_*`, cron `adsdefender_sync_cron`, capability `adsdefender_manager`, `register_setting('adsdefender')` | toàn plugin | Cài đặt và phân quyền cũ |
-| REST `adsdefender/v1` | `includes/core.php` | Client đang gọi |
-| Cookie `adsdefender_nc`, `adutm`, `adutm_sid`; header `X-ADS-Token` | core, utm, popup | Rule cache server và JS khách |
-| Slug trang admin `adsdefender`, `adsdefender-*` | `admin/` | Bookmark, link trong email lead, redirect URL cũ |
-| Marker `.htaccess`: `AdsDefender-SystemTweaks`, `# END AdsDefender`; file `.htaccess.adsdefender.bak` | `includes/system-tweaks.php` | Đổi là site cũ còn sót rule cũ hoặc bị ghi hai lần |
-| `'module' => 'AdsDefender'` (6 chỗ) + comment `AdsDefender getSitesList` | `includes/core.php` | Tên module phía Matomo |
-| Kiểm tra chữ `'AdsDefender'` khi xoá `/adsdefender-blocked.html` cũ | `includes/core.php:139` (migration 2.5.122) | Chỉ xoá file do bản cũ tạo, nội dung file cũ chứa "AdsDefender" |
-| `paypal.com`, `paypalobjects.com` | `includes/malware-scanner.php` | Whitelist domain tin cậy của bộ quét, không liên quan donate |
-| `adsdefender-update.json` | gốc repo | Không có trường `name`; file do `release.sh` sinh lại lúc phát hành. Không sửa |
+| Thứ | Lý do |
+|---|---|
+| Tiền tố hàm/hằng `adsdefender_*` / `ADSDEFENDER_*`, hook, action AJAX, nonce, capability `adsdefender_manager` | Nội bộ; CanhClick dùng tiếp |
+| Bảng DB, option, transient `adsdefender_*`, cron `adsdefender_sync_cron`, `register_setting('adsdefender')` | Dữ liệu và cài đặt cũ dùng tiếp, không chép |
+| REST `adsdefender/v1`, cookie `adsdefender_nc` `adutm` `adutm_sid`, header `X-ADS-Token` | Client, rule cache, JS đang dùng |
+| Slug trang admin `adsdefender`, `adsdefender-*` | Bookmark, link trong email lead, redirect URL cũ |
+| Marker `.htaccess` `AdsDefender-SystemTweaks`, `# END AdsDefender`; file `.htaccess.adsdefender.bak` | Đổi là rule cũ bị sót hoặc ghi hai lần |
+| `'module' => 'AdsDefender'` (6 chỗ) gửi Matomo | Tên module phía Matomo |
+| Kiểm tra chữ `'AdsDefender'` ở migration 2.5.122 (`core.php`) | Chỉ xoá file chặn tĩnh do bản cũ tạo |
+| `paypal.com`, `paypalobjects.com` trong `malware-scanner.php` | Whitelist domain của bộ quét, không phải donate |
+| Tên repo `adsdefender-wp-plugin`, `Update URI` | 19 site đọc kênh qua repo này; đổi tên repo làm sau, khi các site đã sang `canhclick-update.json` |
+| TrackSG | Chủ repo chọn giữ tạm |
 
-## 4. Mục trong yêu cầu không áp dụng được
+## 4. Quyết định của chủ repo
 
-- **File `adsdefender-blocked.html`**: từ 2.5.122 plugin không còn tạo file tĩnh này. Trang chặn được dựng
-  tại chỗ trong `includes/block-page.php`, và chữ CanhClick được thêm vào đó (xem mục 2).
-- **Email, CSV, Security Log, Block Log, Live Traffic**: không chứa tên thương hiệu, không có gì để đổi.
-- **README**: repo không có README.
+1. Thêm CanhClick vào trang chặn: **có**, qua dòng giới thiệu `bp_promo` (mục 2).
+2. Đánh số lại từ **CanhClick 1.0**, đổi luôn thư mục: **có**, qua bản chuyển tiếp (mục 0, 0b).
+3. TrackSG: **giữ tạm**.
+4. User-Agent: giữ `CanhClick/x` (danh sách spam trên GitHub raw và API Sucuri không lọc theo UA).
 
-## 5. Quyết định của chủ repo
+## 5. Phát hành — đúng thứ tự
 
-1. Thêm CanhClick vào trang chặn: **có**. Đã làm qua dòng giới thiệu `bp_promo` (mục 2).
-2. Viết lại version/changelog bắt đầu từ "CanhClick ver 1": **đang chờ chốt cách đánh số**, vì version đang
-   dùng để so sánh khi tự cập nhật và khi chạy migration (xem PR).
-3. TrackSG: **giữ tạm**. Đã hoàn lại toàn bộ.
-4. User-Agent: **giữ `CanhClick/x`**. Hai nơi nhận UA (danh sách spam trên GitHub raw, API Sucuri SiteCheck)
-   là dịch vụ public, không lọc theo UA.
+> Không push `adsdefender-update.json` lên `main` trước khi thử xong staging: 19 site sẽ tự cập nhật ngay.
 
-## 6. Kiểm tra
+1. Merge PR (an toàn: `adsdefender-update.json` trên main vẫn là 2.5.135, chưa site nào đổi).
+2. `./release.sh` → phát hành **CanhClick 1.0.0** (tag `canhclick-v1.0.0`, ghi `canhclick-update.json`).
+   Chưa site cũ nào đọc kênh này, nên chưa ảnh hưởng gì. Bản chuyển tiếp cần file này để tải CanhClick.
+3. Thử staging (mục 6) bằng gói `./release.sh --build DIR`.
+4. `./release.sh --bridge` → phát hành **AdsDefender 2.6.0**. Script kiểm tra `canhclick-update.json`
+   đã có trên main và hỏi xác nhận `YES`. Từ đây 19 site tự chuyển trong khoảng 1–2 giờ.
+5. Theo dõi: site nào còn hiện "chưa chuyển được" thì xem lỗi trong thông báo (hosting cần FTP, multisite…)
+   và cài tay `canhclick-1.0.0.zip`. Bản chuyển tiếp sẽ thấy CanhClick có sẵn và tự chuyển.
 
-| # | Kiểm tra | Kết quả |
-|---|---|---|
-| 1 | `php -l` 34 file, PHP 8.4.24 | ✅ không lỗi |
-| 1 | Dựng trang chặn bằng CLI (giả lập hàm WP) | ✅ fraud / firewall / rate_limit có 1 dòng CanhClick; not_found không có |
-| 1 | `php -l` PHP 7.4 và 8.3 | ⏳ chưa chạy (máy dev không có, Docker chưa bật). Thay đổi chỉ là chuỗi/comment, không thêm cú pháp mới |
-| 2 | `grep -rniE "ads ?defender"`, bỏ định danh | ✅ chỉ còn các mục ở bảng 3 (ngoài lịch sử CHANGELOG và file này) |
-| 2 | `paypal` / `donate` | ✅ chỉ còn whitelist domain của bộ quét (ngoài lịch sử CHANGELOG và file này) |
-| 2 | So sánh version | ✅ mọi chỗ dùng `version_compare`; nâng từ 2.5.121 lên 2.6.0 vẫn chạy migration 2.5.122 → 2.5.135 |
-| 3 | Thử cập nhật trên staging từ 2.5.121 và 2.5.135 | ⏳ cần chủ repo làm (xem checklist dưới) |
-| 4 | Mở từng trang admin, xem console JS | ⏳ cần làm trên staging |
+## 6. Checklist staging (bắt buộc trước bước 4)
 
-### Checklist staging (bắt buộc trước khi phát hành)
+Thử **cả hai** đường: 2.5.121 → 2.6.0 → CanhClick 1.0.0 (4 site) và 2.5.135 → 2.6.0 → CanhClick 1.0.0.
+Có thể dựng bản cũ bằng `git archive --format=zip --prefix=adsdefender/ -o old.zip v2.5.121`.
 
-Thử **cả hai** đường: 2.5.121 → 2.6.0 (4 site đang ở bản này) và 2.5.135 → 2.6.0.
-
-- [ ] Build ZIP thử đúng cấu trúc `adsdefender/` (như bước 4 của `release.sh`), đưa lên chỗ tạm
-- [ ] Trên staging, trỏ nguồn update sang JSON tạm (sửa tạm `ADSDEFENDER_UPDATE_URL` trên staging,
-      hoặc filter `pre_http_request`), xoá transient `adsdefender_update_info`
-- [ ] Cho tự cập nhật (Dashboard → Cập nhật, hoặc `wp plugin update adsdefender`)
-- [ ] `wp plugin list`: chỉ **1** plugin `adsdefender`, title CanhClick, `active`, version 2.6.0
-- [ ] `wp option get adsdefender_settings` giống trước khi cập nhật (API URL, site ID, secret, module)
-- [ ] `wp option get adsdefender_manual_ips`, `adsdefender_modules`, `adsdefender_telegram` còn nguyên
-- [ ] `wp db query "SHOW TABLES LIKE '%adsdefender%'"` đủ bảng, số dòng không đổi
+- [ ] Ghi lại trước: `wp option get adsdefender_settings`, `adsdefender_manual_ips`, `adsdefender_modules`,
+      `adsdefender_telegram`, số dòng các bảng `%adsdefender%`, `wp cron event list`, nội dung `.htaccess`
+- [ ] Trỏ kênh sang JSON thử: trên staging thêm mu-plugin lọc `pre_http_request` cho hai URL
+      `adsdefender-update.json` và `canhclick-update.json`, trả JSON có `download_url` là release thử trên
+      github.com (bản chuyển tiếp chỉ nhận host github.com); xoá transient `adsdefender_update_info*`
+- [ ] Cập nhật bản cũ (Dashboard → Cập nhật, hoặc `wp plugin update adsdefender`) → `wp plugin list`:
+      1 plugin `adsdefender` 2.6.0, active
+- [ ] Mở trang Plugins, thấy thông báo "sẽ tự chuyển…", bấm **Chuyển ngay** (hoặc `wp cron event run adsdefender_cc_migrate`)
+- [ ] Tải lại trang: `wp plugin list` chỉ còn **1** plugin `canhclick` 1.0.0, active; thư mục `adsdefender/` đã xoá;
+      thông báo "Đã chuyển sang CanhClick 1.0.0" hiện một lần
+- [ ] Cài đặt, IP thủ công, module, Telegram, số dòng bảng giống lúc đầu
 - [ ] Bấm "Sync ngay" → `wp option get adsdefender_last_error` rỗng, `adsdefender_last_sync` mới
-- [ ] Trang chặn 403 hoạt động và có dòng "được bảo vệ bởi CanhClick" (thêm IP test vào chặn thủ công); `.htaccess` không có khối `AdsDefender-SystemTweaks` bị nhân đôi
-- [ ] `wp cron event list | grep adsdefender`: đủ cron, không có cron mồ côi
-- [ ] Mở mọi trang admin của plugin: không lỗi PHP (`debug.log`), không lỗi console, không còn chữ AdsDefender
-- [ ] Gửi Telegram thử: tin nhắn ghi CanhClick
+- [ ] `wp cron event list`: có `adsdefender_sync_cron` và các cron cũ; không còn `adsdefender_cc_migrate`
+- [ ] `.htaccess` không có khối `AdsDefender-SystemTweaks` nhân đôi; trang chặn 403 có dòng "được bảo vệ bởi CanhClick"
+- [ ] Trang Cài đặt chung → Cập nhật: báo đang ở bản mới nhất 1.0.0 (không đòi "cập nhật" lên 2.6.0)
+- [ ] Mở mọi trang admin: không lỗi PHP (`debug.log`), không lỗi console, không còn chữ AdsDefender
+- [ ] Thử lỗi: cho JSON CanhClick trả 404 → vẫn chạy 2.6.0, thông báo lỗi + giờ thử lại
+- [ ] Chạy trên PHP 7.4 và 8.3
 
-## 7. Ngoài phạm vi (chỉ ghi chú)
+## 7. Kiểm tra đã chạy
 
-- Cách xác thực với Matomo (tham số `i_am_super_user`) sẽ chuyển sang token riêng cho từng site khi
-  phía Matomo có định dạng mới. Đây là nhiệm vụ riêng, không sửa ở nhánh này.
-- `REBRAND.md` đã được thêm vào danh sách loại khỏi ZIP trong `release.sh` (tài liệu nội bộ, không phải file plugin).
-- Đổi định danh nội bộ (slug, bảng, option, REST, thư mục) sang `canhclick` cần kế hoạch migration riêng.
+| Kiểm tra | Kết quả |
+|---|---|
+| `php -l` 36 file, PHP 8.4.24 | ✅ |
+| Header WordPress đọc được (`get_file_data`) | ✅ canhclick.php: CanhClick 1.0.0; adsdefender.php: CanhClick 2.6.0 |
+| `./release.sh --build`: cấu trúc hai ZIP | ✅ đúng thư mục, không lẫn file chính gói kia, có bootstrap/migrate/firewall-rules, không có dev/ |
+| Mô phỏng `migrate.php` lấy từ chính hai ZIP đã build, hàm WordPress giả lập, mỗi bước một tiến trình PHP | ✅ 10 kịch bản: chuyển trọn vẹn (tải, đặt thư mục, đổi active_plugins, giữ auto-update, dọn thư mục tạm, xoá thư mục cũ, xoá cron, thông báo 1 lần), JSON 404, lỗi mạng, sai host, ZIP sai cấu trúc, hosting cần FTP (đều giữ nguyên bản chuyển tiếp, hẹn lại 30 phút, nhả khoá), multisite theo site (không tải), CanhClick có sẵn (không gọi mạng), đang khoá |
+| Grep `ads ?defender` / `paypal` / `donate` | ✅ chỉ còn mục 3 và `dev/CHANGELOG-adsdefender.md` (lưu trữ) |
+| WordPress thật (Playground / staging), PHP 7.4 và 8.3 | ⏳ chưa chạy — xem mục 6 |
+
+Mô phỏng **không** chạy `bootstrap.php` và toàn bộ plugin trong WordPress thật: chặn chạy trùng, tự kích hoạt lại,
+cập nhật qua `Plugin_Upgrader` cần thử ở staging.
+
+## 8. Rủi ro và giới hạn đã biết
+
+- Site đã **tắt tự cập nhật** trong cài đặt plugin sẽ không tự nhận bản chuyển tiếp; admin bấm cập nhật thì
+  việc chuyển chạy tự động.
+- Module **File Monitor** sẽ báo thay đổi file (thư mục `canhclick/` mới, `adsdefender/` bị xoá) một lần.
+- Hosting không cho PHP ghi file (cần FTP): không tự chuyển được, phải cài tay `canhclick-1.0.0.zip`.
+- Multisite bật plugin theo từng site: chuyển tay.
+- Người dùng tự tải CanhClick lên khi bản cũ 2.5.x còn bật: CanhClick đứng chờ, không chạy (không sập site);
+  cập nhật AdsDefender lên 2.6.0 là xong.
+- Sau khi mọi site đã sang CanhClick, xoá `adsdefender.php`, phần bridge trong `migrate.php` và chế độ `--bridge`.
+
+## 9. Ngoài phạm vi
+
+- Cách xác thực với Matomo (tham số `i_am_super_user`) sẽ chuyển sang token riêng từng site khi phía Matomo có
+  định dạng mới. Nhiệm vụ riêng.
+- Đổi định danh nội bộ (bảng, option, REST, slug admin, hàm) sang `canhclick`.
+- Đổi tên repo GitHub.

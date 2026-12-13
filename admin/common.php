@@ -605,7 +605,7 @@ define('ADSDEFENDER_AUTHOR_URL', 'https://saigon.pro');
 
 // Trang Plugins: thêm "saigon.pro" cạnh "Phiên bản … | Tác giả …"
 add_filter('plugin_row_meta', function ($links, $file) {
-    if ($file !== plugin_basename(ADSDEFENDER_DIR . 'adsdefender.php')) return $links;
+    if ($file !== ADSDEFENDER_PLUGIN_SLUG) return $links;
     $links[] = '<a href="' . esc_url(ADSDEFENDER_AUTHOR_URL) . '" target="_blank" rel="noopener">🌐 saigon.pro</a>';
     return $links;
 }, 10, 2);
