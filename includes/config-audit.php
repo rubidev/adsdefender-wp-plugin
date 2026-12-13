@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Kiểm tra cấu hình .htaccess & wp-config.php
+ * CanhClick — Kiểm tra cấu hình .htaccess & wp-config.php
  *
  * Khác với malware-scanner (quét NỘI DUNG file tìm mã độc), phần này kiểm tra
  * CẤU HÌNH: thiếu hằng số bảo mật, quyền file quá rộng, rule .htaccess đáng ngờ.

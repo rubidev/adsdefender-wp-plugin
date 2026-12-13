@@ -1,6 +1,12 @@
-# AdsDefender — Changelog
+# CanhClick — Changelog
 
 ```text
+ 2.6.0   DOI THUONG HIEU THANH CANHCLICK
+         - Doi thuong hieu thanh CanhClick; bo donate; khong thay doi du lieu hay cai dat
+         - Ten hien thi moi o menu, tieu de trang, thong bao, Telegram, chan trang admin
+         - Giu nguyen thu muc / file plugin, bang DB, option, REST, cookie, cron, slug
+           trang admin → site dang chay tu cap nhat binh thuong, khong mat cai dat
+
  2.5.135 CHONG NGAP LOG KHI BOT BAN HANG NGHIN REQUEST
          - Block Log gop: cung IP + cung ly do trong 1 gio → 1 dong "×N lan" (thoi gian
            = lan gan nhat, "tu HH:MM" = lan dau; URL / UA = lan gan nhat). Bot quet 1000

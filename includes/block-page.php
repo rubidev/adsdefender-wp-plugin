@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Trang chặn dùng chung
+ * CanhClick — Trang chặn dùng chung
  *
  * MỌI nguồn chặn (click fraud, lockout, firewall, rate limit, honeypot, ẩn trang
  * đăng nhập) trả lời qua adsdefender_block_response():

@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — 404 Flood Detection
+ * CanhClick — 404 Flood Detection
  *
  * Phát hiện IP scan thư mục/file bằng cách đếm 404 requests:
  *  • Default: 20 lần 404 trong 60 giây → lockout

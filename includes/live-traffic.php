@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Live Traffic
+ * CanhClick — Live Traffic
  *
  * Ghi lại MỌI lượt truy cập trang (không chỉ request bị chặn) để admin xem theo
  * thời gian thực: ai đang vào, từ quảng cáo hay tìm kiếm, người thật hay bot,
@@ -1123,7 +1122,7 @@ add_action('wp_ajax_adsdefender_lt_top', function () {
 // Chặn / whitelist ngay trên dòng
 add_action('wp_ajax_adsdefender_lt_action', function () {
     check_ajax_referer('adsdefender_lt', 'nonce');
-    if (!current_user_can('manage_options') || !adsdefender_is_manager()) wp_send_json_error('Chỉ AdsDefender Manager mới thao tác được');
+    if (!current_user_can('manage_options') || !adsdefender_is_manager()) wp_send_json_error('Chỉ CanhClick Manager mới thao tác được');
     $ip = trim((string) ($_POST['ip'] ?? ''));
     if (!filter_var($ip, FILTER_VALIDATE_IP)) wp_send_json_error('IP không hợp lệ');
     $do = sanitize_key($_POST['do'] ?? '');

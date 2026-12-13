@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -244,7 +243,7 @@ function adContactHit(type, label){
  try {
   if (!window.adUTM || !window.adUTM.sid) return;
 
-  /* Matomo / TrackSG */
+  /* Matomo / CanhClick */
   if (typeof _paq !== 'undefined') {
     _paq.push(['trackEvent', 'Contact', 'Click', type + ':' + label]);
   }

@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -234,7 +233,7 @@ function adcbTrack(idx){
     gtag('event', 'conversion', {send_to: ev.ads_id + '/' + ev.ads_label});
   }
 
-  // 4. Matomo / TrackSG (_paq) — dùng sg_event nếu admin đã đặt riêng
+  // 4. Matomo / CanhClick (_paq) — dùng sg_event nếu admin đã đặt riêng
   if (typeof _paq !== 'undefined') {
     _paq.push(['trackEvent', 'Contact', ev.sg_event || ev.event, ev.label || ev.category]);
   }
@@ -475,7 +474,7 @@ foreach ($all_buttons as $i => $btn):
         <div style="font-size:11px;color:#999;margin-top:2px">Lấy từ Google Ads</div>
       </div>
       <div>
-        <label style="font-size:12px;color:#666;display:block;margin-bottom:3px">TrackSG Event</label>
+        <label style="font-size:12px;color:#666;display:block;margin-bottom:3px">CanhClick Event</label>
         <input type="text" name="cb_btn[<?php echo $i; ?>][conversion][sg_event]"
           value="<?php echo esc_attr($conv['sg_event'] ?? $ev_default); ?>"
           placeholder="<?php echo esc_attr($ev_default); ?>" style="font-family:monospace;font-size:12px;width:160px">

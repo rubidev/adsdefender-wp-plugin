@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Hide Login URL
+ * CanhClick — Hide Login URL
  *
  * Trang đăng nhập chỉ mở ở URL ẩn (/<slug>/). Người CHƯA đăng nhập:
  *  • /wp-login.php → 404. Chỉ cho qua: form trang có mật khẩu (postpass), link đặt lại

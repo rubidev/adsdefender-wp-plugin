@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -95,10 +94,10 @@ add_filter('plugins_api', function ($result, $action, $args) {
     if (!$data) return $result;
 
     return (object) [
-        'name'          => 'AdsDefender',
+        'name'          => 'CanhClick',
         'slug'          => 'adsdefender',
         'version'       => $data['version'],
-        'author'        => 'AdsDefender',
+        'author'        => 'saigon.pro',
         'requires'      => '5.6',
         'tested'        => '6.8',
         'requires_php'  => '7.4',

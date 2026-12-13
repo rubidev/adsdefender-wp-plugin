@@ -1,12 +1,11 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
 // ════════════════════════════════════════════════════════════════════════════
-// Menu quản trị AdsDefender
+// Menu quản trị CanhClick
 //
 //   📊 Tổng quan          adsdefender            admin/pages/dashboard.php
 //   📡 Live Traffic       adsdefender-live       admin/pages/fraud.php      (adsdefender_fraud_tab_live)
@@ -34,7 +33,7 @@ add_action('admin_menu', function () {
     $upd_badge = $has_upd ? adsdefender_menu_badge(1) : '';
 
     // Menu cha: chỉ báo cập nhật. Badge log block thuộc về "Chống Click Fraud".
-    add_menu_page('AdsDefender', 'AdsDefender' . $upd_badge,
+    add_menu_page('CanhClick', 'CanhClick' . $upd_badge,
         'manage_options', 'adsdefender', 'adsdefender_page_dashboard', 'dashicons-shield', 80);
 
     add_submenu_page('adsdefender', 'Tổng quan',         '📊 Tổng quan',                      'manage_options', 'adsdefender',           'adsdefender_page_dashboard');
@@ -57,7 +56,7 @@ function adsdefender_page_fraud(): void
     // Chưa kết nối Matomo thì mở tab Kết nối; đã chạy rồi thì việc hằng ngày là xem log
     $default = empty($opts['api_url']) || empty($opts['site_id']) ? 'connect' : 'log';
 
-    adsdefender_render_tabbed_page('adsdefender-fraud', '🎯 AdsDefender — Chống Click Fraud', [
+    adsdefender_render_tabbed_page('adsdefender-fraud', '🎯 CanhClick — Chống Click Fraud', [
         'connect'   => ['🔗 Kết nối & Hành động', 'adsdefender_fraud_tab_connect'],
         'log'       => ['🚫 Block Log' . adsdefender_menu_badge(adsdefender_unread_log_count()), 'adsdefender_page_log'],
         'manual'    => ['✋ Block thủ công',      'adsdefender_page_manual'],
@@ -71,7 +70,7 @@ function adsdefender_page_fraud(): void
 
 function adsdefender_page_live(): void
 {
-    echo '<div class="wrap"><h1>📡 AdsDefender — Live Traffic</h1>';
+    echo '<div class="wrap"><h1>📡 CanhClick — Live Traffic</h1>';
     settings_errors();
     adsdefender_fraud_tab_live();
     echo '</div>';
@@ -81,7 +80,7 @@ function adsdefender_page_live(): void
 
 function adsdefender_page_security(): void
 {
-    adsdefender_render_tabbed_page('adsdefender-security', '🛡 AdsDefender — Bảo mật', [
+    adsdefender_render_tabbed_page('adsdefender-security', '🛡 CanhClick — Bảo mật', [
         'firewall'    => ['🛡️ Firewall',          'adsdefender_security_tab_firewall'],
         'login'       => ['🔐 Đăng nhập & Form',  'adsdefender_security_tab_login'],
         'hardening'   => ['🔧 Server & WP',       'adsdefender_security_tab_hardening'],
@@ -97,7 +96,7 @@ function adsdefender_page_security(): void
 
 function adsdefender_page_marketing(): void
 {
-    adsdefender_render_tabbed_page('adsdefender-marketing', '🚀 AdsDefender — Marketing', [
+    adsdefender_render_tabbed_page('adsdefender-marketing', '🚀 CanhClick — Marketing', [
         'contact' => ['📞 Contact Bar',          'adsdefender_page_contact'],
         'popup'   => ['💬 Popup & Lead',         'adsdefender_page_popup_form'],
         'leads'   => ['📥 Leads',                'adsdefender_page_leads'],
@@ -113,7 +112,7 @@ function adsdefender_page_general(): void
     $remote  = adsdefender_fetch_update_info();
     $has_upd = $remote && version_compare($remote['version'] ?? '0', ADSDEFENDER_VERSION, '>');
 
-    adsdefender_render_tabbed_page('adsdefender-settings', '⚙️ AdsDefender — Cài đặt chung', [
+    adsdefender_render_tabbed_page('adsdefender-settings', '⚙️ CanhClick — Cài đặt chung', [
         'modules'   => ['🧩 Module',             'adsdefender_settings_tab_modules'],
         'blockpage' => ['🚫 Trang chặn',         'adsdefender_settings_tab_blockpage'],
         'notify'    => ['📲 Thông báo Telegram', 'adsdefender_settings_tab_notify'],

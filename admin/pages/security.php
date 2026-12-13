@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -191,7 +190,7 @@ function adsdefender_security_tab_login(): void
                 <input type="number" name="adsdefender_settings[bf_lockout_mins]"
                     value="<?php echo esc_attr($opts['bf_lockout_mins'] ?? 30); ?>"
                     min="5" max="1440" class="small-text"> phút
-                <p class="description">Mặc định: 30 phút. Dùng hệ thống lockout chung của AdsDefender.</p>
+                <p class="description">Mặc định: 30 phút. Dùng hệ thống lockout chung của CanhClick.</p>
             </td>
         </tr>
         <tr>

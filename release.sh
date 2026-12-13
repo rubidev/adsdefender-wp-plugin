@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phát hành một phiên bản AdsDefender.
+# Phát hành một phiên bản CanhClick.
 #
 #   ./release.sh            → dùng version hiện tại trong adsdefender.php
 #   ./release.sh 2.5.113    → bump lên version chỉ định rồi phát hành
@@ -70,7 +70,7 @@ python dev/build-rules.py
 # ── 3. Commit + tag + push ───────────────────────────────────────────────────
 git add -A
 git diff --cached --quiet || git commit -m "Phát hành ${TAG}"
-git tag -a "$TAG" -m "AdsDefender ${TAG}"
+git tag -a "$TAG" -m "CanhClick ${TAG}"
 git push origin main
 git push origin "$TAG"
 
@@ -83,6 +83,7 @@ git archive "$TAG" | tar -x -C "$BUILD/adsdefender"
 rm -f "$BUILD/adsdefender/.gitignore" \
       "$BUILD/adsdefender/release.sh" \
       "$BUILD/adsdefender/CHANGELOG.md" \
+      "$BUILD/adsdefender/REBRAND.md" \
       "$BUILD/adsdefender/adsdefender-update.json"
 rm -rf "$BUILD/adsdefender/dev"   # nguồn luật dạng text — chính là thứ scanner bắt
 
@@ -101,7 +102,7 @@ PYEOF
 
 # ── 5. Tạo GitHub release ────────────────────────────────────────────────────
 gh release create "$TAG" "$BUILD/$ZIP" --repo "$REPO" \
-   --title "AdsDefender ${TAG}" \
+   --title "CanhClick ${TAG}" \
    --notes "Xem changelog trong adsdefender-update.json hoặc header của plugin."
 
 rm -rf "$BUILD"

@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -35,7 +34,7 @@ function adsdefender_unread_log_count(): int
     ));
 }
 
-// ─── AdsDefender Manager capability ──────────────────────────────────────────
+// ─── CanhClick Manager capability ──────────────────────────────────────────
 
 function adsdefender_is_manager(): bool
 {
@@ -167,7 +166,7 @@ function adsdefender_sanitize_settings($in): array
 
     if (!adsdefender_is_manager()) {
         add_settings_error('adsdefender_settings', 'no_permission',
-            '⛔ Bạn không có quyền thay đổi cài đặt AdsDefender. Chỉ AdsDefender Manager mới được phép.', 'error');
+            '⛔ Bạn không có quyền thay đổi cài đặt CanhClick. Chỉ CanhClick Manager mới được phép.', 'error');
         return $old;
     }
 
@@ -183,7 +182,7 @@ function adsdefender_sanitize_settings_full(array $in): array
 {
     if (!adsdefender_is_manager()) {
         add_settings_error('adsdefender_settings', 'no_permission',
-            '⛔ Bạn không có quyền thay đổi cài đặt AdsDefender. Chỉ AdsDefender Manager mới được phép.', 'error');
+            '⛔ Bạn không có quyền thay đổi cài đặt CanhClick. Chỉ CanhClick Manager mới được phép.', 'error');
         return get_option('adsdefender_settings', []);
     }
 
@@ -600,23 +599,20 @@ add_action('admin_footer', function() {
     adsdefender_ip_rep_modal();
 });
 
-// ─── Bản quyền & ủng hộ ───────────────────────────────────────────────────────
+// ─── Bản quyền ────────────────────────────────────────────────────────────────
 
 define('ADSDEFENDER_AUTHOR_URL', 'https://saigon.pro');
-define('ADSDEFENDER_DONATE_URL', 'https://www.paypal.com/paypalme/dangngocsoncom');
 
-// Trang Plugins: thêm "saigon.pro" + "Ủng hộ" cạnh "Phiên bản … | Tác giả …"
+// Trang Plugins: thêm "saigon.pro" cạnh "Phiên bản … | Tác giả …"
 add_filter('plugin_row_meta', function ($links, $file) {
     if ($file !== plugin_basename(ADSDEFENDER_DIR . 'adsdefender.php')) return $links;
     $links[] = '<a href="' . esc_url(ADSDEFENDER_AUTHOR_URL) . '" target="_blank" rel="noopener">🌐 saigon.pro</a>';
-    $links[] = '<a href="' . esc_url(ADSDEFENDER_DONATE_URL) . '" target="_blank" rel="noopener" style="color:#d63638;font-weight:600">❤ Ủng hộ (PayPal)</a>';
     return $links;
 }, 10, 2);
 
-// Chân trang các trang AdsDefender
+// Chân trang các trang CanhClick
 add_filter('admin_footer_text', function ($text) {
     $page = (string) ($GLOBALS['plugin_page'] ?? '');
     if (!str_starts_with($page, 'adsdefender')) return $text;
-    return 'AdsDefender ' . esc_html(ADSDEFENDER_VERSION) . ' — © ' . esc_html(wp_date('Y')) . ' <a href="' . esc_url(ADSDEFENDER_AUTHOR_URL) . '" target="_blank" rel="noopener">saigon.pro</a>'
-         . ' · <a href="' . esc_url(ADSDEFENDER_DONATE_URL) . '" target="_blank" rel="noopener" style="color:#d63638">❤ Ủng hộ tác giả qua PayPal</a>';
+    return 'CanhClick ' . esc_html(ADSDEFENDER_VERSION) . ' — © ' . esc_html(wp_date('Y')) . ' <a href="' . esc_url(ADSDEFENDER_AUTHOR_URL) . '" target="_blank" rel="noopener">saigon.pro</a>';
 });

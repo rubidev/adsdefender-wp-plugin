@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Comment Security
+ * CanhClick — Comment Security
  *
  * Bổ sung những gì WP core + Honeypot module KHÔNG có:
  *   1. Rate limit per IP/giờ  — chống flood comment
@@ -53,7 +52,7 @@ function adsdefender_cs_fetch_blocklist(): array
 {
     $response = wp_remote_get(ADSDEFENDER_CS_BLOCKLIST_URL, [
         'timeout'    => 15,
-        'user-agent' => 'AdsDefender/' . ADSDEFENDER_VERSION,
+        'user-agent' => 'CanhClick/' . ADSDEFENDER_VERSION,
     ]);
 
     if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {

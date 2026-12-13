@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Honeypot
+ * CanhClick — Honeypot
  *
  * Thêm hidden field vào form login và comment.
  * Human sẽ không thấy field này (display:none + tabindex=-1).

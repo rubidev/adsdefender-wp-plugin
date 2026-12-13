@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -34,7 +33,7 @@ function adsdefender_page_dashboard()
     }
     ?>
 <div class="wrap">
-<h1>🛡 AdsDefender <small style="font-size:13px;color:#999">v<?php echo ADSDEFENDER_VERSION; ?></small></h1>
+<h1>🛡 CanhClick <small style="font-size:13px;color:#999">v<?php echo ADSDEFENDER_VERSION; ?></small></h1>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:28px;max-width:900px">
 <?php
@@ -134,7 +133,7 @@ if (!empty($cache_status)):
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
         <span style="font-size:28px">🛡</span>
         <div>
-          <div style="font-size:20px;font-weight:700;color:#fff;line-height:1.2">AdsDefender</div>
+          <div style="font-size:20px;font-weight:700;color:#fff;line-height:1.2">CanhClick</div>
           <div style="font-size:12px;color:#64748b;margin-top:2px">v<?php echo ADSDEFENDER_VERSION; ?> &nbsp;·&nbsp; Bảo vệ ngân sách Google Ads</div>
         </div>
       </div>

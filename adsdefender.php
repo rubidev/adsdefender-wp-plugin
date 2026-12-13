@@ -1,17 +1,14 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * Plugin Name:  AdsDefender
- * Plugin URI:   https://saigon.pro
- * Description:  Bảo vệ ngân sách quảng cáo Google Ads khỏi click fraud — tự động sync IP từ Matomo,
- *               block ở tầng PHP, tích hợp marketing & tracking đầy đủ.
- * Version:      2.5.135
+ * Plugin Name:  CanhClick
+ * Plugin URI:   https://saigon.pro/canhclick/
+ * Description:  Chặn click ảo, chặn bot, lọc spam, bảo vệ website và ngân sách Google Ads.
+ * Version:      2.6.0
  * Author:       saigon.pro
  * Author URI:   https://saigon.pro
- * Donate link:  https://www.paypal.com/paypalme/dangngocsoncom
  * Copyright:    (c) 2026 saigon.pro
  * Update URI:   https://github.com/rubidev/adsdefender-wp-plugin
  * Requires PHP: 7.4
@@ -21,7 +18,7 @@
  * ════════════════════════════════════════════════════════════════════════════════
  *
  *  🛡  CHẶN CLICK FRAUD
- *      • Sync danh sách IP fraud từ Matomo AdsDefender mỗi 30 phút (WP-Cron)
+ *      • Sync danh sách IP fraud từ Matomo mỗi 30 phút (WP-Cron)
  *      • Block ở 3 lớp: .htaccess (server-level), PHP (init hook), visitor cookie
  *      • Hỗ trợ IPv4, IPv6, CIDR (vd: 1.2.3.0/24, 2405::/32)
  *      • 3 hành động khi block: 403 Forbidden, Redirect, Trang trắng
@@ -73,7 +70,7 @@
  *
  *  1. Upload thư mục adsdefender/ vào /wp-content/plugins/
  *  2. Kích hoạt plugin trong WordPress → Plugins
- *  3. Vào AdsDefender → Hệ thống → Cài đặt:
+ *  3. Vào CanhClick → Hệ thống → Cài đặt:
  *       • Matomo URL: https://track.saigon.pro/
  *       • Secret Key: lấy tại Matomo → Personal Settings → Security → Auth token
  *       • Site ID: bấm "Tự động phát hiện" hoặc nhập tay
@@ -116,7 +113,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('ADSDEFENDER_VERSION',        '2.5.135');
+define('ADSDEFENDER_VERSION',        '2.6.0');
 define('ADSDEFENDER_DIR',            plugin_dir_path(__FILE__));
 define('ADSDEFENDER_OPTION_IPS',     'adsdefender_blocked_ips');
 define('ADSDEFENDER_OPTION_UPDATED', 'adsdefender_last_sync');
@@ -210,10 +207,10 @@ unset($adsdefender_file, $adsdefender_module);
 if (!empty($GLOBALS['adsdefender_missing_files'])) {
     add_action('admin_notices', function () {
         if (!current_user_can('activate_plugins')) return;
-        echo '<div class="notice notice-error"><p><strong>AdsDefender:</strong> thiếu file '
+        echo '<div class="notice notice-error"><p><strong>CanhClick:</strong> thiếu file '
             . esc_html(implode(', ', $GLOBALS['adsdefender_missing_files']))
             . ' — có thể bị scanner bảo mật của hosting cách ly nhầm. Tính năng liên quan đang tạm tắt. '
-            . 'Hãy cập nhật / cài lại AdsDefender bản mới nhất và báo "false positive" cho hosting.</p></div>';
+            . 'Hãy cập nhật / cài lại CanhClick bản mới nhất và báo "false positive" cho hosting.</p></div>';
     });
 }
 

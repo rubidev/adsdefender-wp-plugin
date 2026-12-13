@@ -1,10 +1,9 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 /**
- * AdsDefender — Brute Force Protection
+ * CanhClick — Brute Force Protection
  *
  * Theo dõi số lần đăng nhập thất bại theo mô hình Solid Security Pro:
  *  • 5 lần thất bại từ cùng IP trong 5 phút → lockout 30 phút

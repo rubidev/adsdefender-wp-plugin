@@ -1,7 +1,6 @@
 <?php
 /*
- * AdsDefender — Copyright (c) 2026 saigon.pro — https://saigon.pro
- * Ủng hộ tác giả (Donate): https://www.paypal.com/paypalme/dangngocsoncom
+ * CanhClick — Copyright (c) 2026 saigon.pro — https://saigon.pro
  */
 if (!defined('ABSPATH')) exit;
 
@@ -52,7 +51,7 @@ height=\"0\" width=\"0\" style=\"display:none;visibility:hidden\"></iframe></nos
 
 function adsdefender_render_tracksg_head(string $tracksg_id): string
 {
-    return "<!-- TrackSG -->
+    return "<!-- CanhClick -->
 <script>
   var _paq = window._paq = window._paq || [];
   _paq.push(['enableHeartBeatTimer', 15]);
@@ -71,7 +70,7 @@ function adsdefender_render_tracksg_head(string $tracksg_id): string
     g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
   })();
 </script>
-<!-- End TrackSG -->";
+<!-- End CanhClick -->";
 }
 
 function adsdefender_render_tracksg_noscript(string $tracksg_id): string
