@@ -17,6 +17,74 @@ add_action('update_option_adsdefender_settings', function () {
     adsdefender_settings(true);
 }, 10, 0);
 
+// ─── Xác thực với máy chủ Matomo ──────────────────────────────────────────────
+//
+// Token CanhClick (adsdefender_settings['site_token']) là token riêng của từng site,
+// chỉ hợp lệ với đúng idSite của nó. Có token thì CHỈ gửi site_token, không gửi
+// i_am_super_user. Chưa có token thì dùng Secret Key như trước (giai đoạn chuyển đổi).
+
+const ADSDEFENDER_TOKEN_RE        = '/^cc_\d+_[0-9a-f]{40}$/';
+const ADSDEFENDER_TOKEN_ERROR_MSG = 'Token CanhClick không hợp lệ';
+
+function adsdefender_site_token(): string
+{
+    $t = (string) (adsdefender_settings()['site_token'] ?? '');
+    return preg_match(ADSDEFENDER_TOKEN_RE, $t) ? $t : '';
+}
+
+/** Tham số xác thực cho mọi lời gọi Matomo; [] = chưa cấu hình. */
+function adsdefender_matomo_auth(): array
+{
+    $token = adsdefender_site_token();
+    if ($token !== '') return ['site_token' => $token];
+    $secret = (string) (adsdefender_settings()['secret'] ?? '');
+    return $secret !== '' ? ['i_am_super_user' => $secret] : [];
+}
+
+/** Bỏ token / secret khỏi chuỗi trước khi lưu vào option hay log. */
+function adsdefender_redact_auth(string $s): string
+{
+    $o = adsdefender_settings();
+    foreach ([$o['site_token'] ?? '', $o['secret'] ?? ''] as $v) {
+        if (is_string($v) && strlen($v) >= 8) $s = str_replace($v, '***', $s);
+    }
+    return $s;
+}
+
+/** Máy chủ trả 403 cho token sai / token của site khác. */
+function adsdefender_is_token_rejected(array $auth, $response): bool
+{
+    return isset($auth['site_token']) && !is_wp_error($response)
+        && (int) wp_remote_retrieve_response_code($response) === 403;
+}
+
+/** Quản lý nhóm site (addSiteGroup / removeSiteGroup) chỉ chạy với Secret Key, không nhận token. */
+function adsdefender_can_manage_site_groups(): bool
+{
+    return isset(adsdefender_matomo_auth()['i_am_super_user']);
+}
+
+// Đổi token / Site ID → bỏ lỗi token cũ; lần đồng bộ sau sẽ báo lại nếu vẫn sai
+add_action('update_option_adsdefender_settings', function ($old, $new) {
+    $k = function ($o) { return is_array($o) ? [($o['site_token'] ?? ''), (int) ($o['site_id'] ?? 0)] : ['', 0]; };
+    if ($k($old) === $k($new)) return;
+    foreach (['adsdefender_last_error', 'adsdefender_last_error_visitors'] as $opt) {
+        if (get_option($opt, '') === ADSDEFENDER_TOKEN_ERROR_MSG) delete_option($opt);
+    }
+}, 10, 2);
+
+add_action('admin_notices', function () {
+    if (!current_user_can('manage_options')) return;
+    if (get_option('adsdefender_last_error', '') !== ADSDEFENDER_TOKEN_ERROR_MSG) return;
+    $url = function_exists('adsdefender_admin_url')
+        ? adsdefender_admin_url('adsdefender-fraud', 'connect')
+        : admin_url('admin.php?page=adsdefender-fraud');
+    echo '<div class="notice notice-error"><p>⛔ <strong>CanhClick:</strong> '
+        . esc_html(ADSDEFENDER_TOKEN_ERROR_MSG)
+        . ' — máy chủ từ chối đồng bộ. Danh sách IP đang chặn vẫn giữ nguyên. '
+        . '<a href="' . esc_url($url) . '">Kiểm tra Token CanhClick và Site ID</a>.</p></div>';
+});
+
 // ─── Auto-upgrade khi update plugin (không cần deactivate/activate) ──────────
 
 add_action('plugins_loaded', function () {
@@ -737,24 +805,28 @@ function adsdefender_sync_now(): bool
 {
     $opts    = adsdefender_settings();
     $api_url = $opts['api_url'] ?? '';
-    $secret  = $opts['secret']  ?? '';
+    $auth    = adsdefender_matomo_auth();
     $site_id = (int) ($opts['site_id'] ?? 0);
-    if (!$api_url || !$secret || !$site_id) return false;
+    if (!$api_url || !$auth || !$site_id) return false;
 
-    $url = trailingslashit($api_url) . 'index.php?' . http_build_query([
-        'i_am_super_user' => $secret,
+    $url = trailingslashit($api_url) . 'index.php?' . http_build_query($auth + [
         'module'          => 'AdsDefender',
         'action'          => 'getBlockedIPs',
         'idSite'          => $site_id,
     ]);
     $response = wp_remote_get($url, ['timeout' => 60, 'sslverify' => adsdefender_sslverify()]);
     if (is_wp_error($response)) {
-        update_option('adsdefender_last_error', $response->get_error_message());
+        update_option('adsdefender_last_error', adsdefender_redact_auth($response->get_error_message()));
+        return false;
+    }
+    // Token sai / của site khác → báo lỗi, GIỮ NGUYÊN danh sách IP đang chặn
+    if (adsdefender_is_token_rejected($auth, $response)) {
+        update_option('adsdefender_last_error', ADSDEFENDER_TOKEN_ERROR_MSG);
         return false;
     }
     $data = json_decode(wp_remote_retrieve_body($response), true);
     if (empty($data['success']) || !isset($data['ips'])) {
-        update_option('adsdefender_last_error', 'Invalid response: ' . substr(wp_remote_retrieve_body($response), 0, 200));
+        update_option('adsdefender_last_error', 'Invalid response: ' . adsdefender_redact_auth(substr(wp_remote_retrieve_body($response), 0, 200)));
         return false;
     }
     $old_ips  = get_option(ADSDEFENDER_OPTION_IPS, []);
@@ -1111,25 +1183,29 @@ function adsdefender_sync_visitors(): bool
 {
     $opts    = adsdefender_settings();
     $api_url = $opts['api_url'] ?? '';
-    $secret  = $opts['secret']  ?? '';
+    $auth    = adsdefender_matomo_auth();
     $site_id = (int) ($opts['site_id'] ?? 0);
-    if (!$api_url || !$secret || !$site_id) return false;
+    if (!$api_url || !$auth || !$site_id) return false;
 
-    $url = trailingslashit($api_url) . 'index.php?' . http_build_query([
-        'i_am_super_user' => $secret,
+    $url = trailingslashit($api_url) . 'index.php?' . http_build_query($auth + [
         'module'          => 'AdsDefender',
         'action'          => 'getBlockedVisitors',
         'idSite'          => $site_id,
     ]);
     $response = wp_remote_get($url, ['timeout' => 60, 'sslverify' => adsdefender_sslverify()]);
     if (is_wp_error($response)) {
-        update_option('adsdefender_last_error_visitors', $response->get_error_message());
+        update_option('adsdefender_last_error_visitors', adsdefender_redact_auth($response->get_error_message()));
+        return false;
+    }
+    // Token sai → giữ nguyên danh sách visitor đang chặn
+    if (adsdefender_is_token_rejected($auth, $response)) {
+        update_option('adsdefender_last_error_visitors', ADSDEFENDER_TOKEN_ERROR_MSG);
         return false;
     }
 
     $data = json_decode(wp_remote_retrieve_body($response), true);
     if (empty($data['success']) || !isset($data['visitors'])) {
-        update_option('adsdefender_last_error_visitors', 'Invalid response: ' . substr(wp_remote_retrieve_body($response), 0, 200));
+        update_option('adsdefender_last_error_visitors', 'Invalid response: ' . adsdefender_redact_auth(substr(wp_remote_retrieve_body($response), 0, 200)));
         return false;
     }
 
@@ -1236,15 +1312,15 @@ function adsdefender_fetch_site_group_preview(): array
 {
     $opts    = adsdefender_settings();
     $api_url = rtrim($opts['api_url'] ?? '', '/');
-    $secret  = $opts['secret'] ?? '';
+    $auth    = adsdefender_matomo_auth();
     $site_id = (int) ($opts['site_id'] ?? 0);
-    if (!$api_url || !$secret || !$site_id) return [];
+    if (!$api_url || !$auth || !$site_id) return [];
 
     $url = $api_url . '/index.php?' . http_build_query([
         'module'          => 'AdsDefender',
         'action'          => 'getSiteGroups',
         'idSite'          => $site_id,
-        'i_am_super_user' => $secret,
+    ] + $auth + [
         'format'          => 'json',
     ]);
 
@@ -1509,12 +1585,15 @@ add_action('wp_ajax_adsdefender_add_group_tag', function () {
     $tag = preg_replace('/[^a-z0-9\-]/', '', strtolower($tag));
     if (empty($tag)) wp_send_json_error('Tag không hợp lệ');
 
+    // addSiteGroup không nhận token — site dùng Token CanhClick thì saigon.pro quản lý nhóm
+    if (adsdefender_site_token() !== '') wp_send_json_error('Quản lý nhóm site do saigon.pro thực hiện');
+
     $opts    = adsdefender_settings();
     $api_url = rtrim($opts['api_url'] ?? '', '/');
-    $secret  = $opts['secret'] ?? '';
+    $auth    = adsdefender_matomo_auth();
     $site_id = (int) ($opts['site_id'] ?? 0);
 
-    if (!$api_url || !$secret || !$site_id) {
+    if (!$api_url || !$auth || !$site_id) {
         wp_send_json_error('Chưa cấu hình Matomo URL/Secret/Site ID');
     }
 
@@ -1523,7 +1602,7 @@ add_action('wp_ajax_adsdefender_add_group_tag', function () {
         'action'          => 'addSiteGroup',
         'idSite'          => $site_id,
         'tag'             => $tag,
-        'i_am_super_user' => $secret,
+    ] + $auth + [
         'format'          => 'json',
     ]);
     $resp = wp_remote_post($url, ['timeout' => 15, 'sslverify' => adsdefender_sslverify()]);
@@ -1545,9 +1624,12 @@ add_action('wp_ajax_adsdefender_remove_group_tag', function () {
     $tag = sanitize_text_field($_POST['tag'] ?? '');
     if (empty($tag)) wp_send_json_error('Tag không hợp lệ');
 
+    // removeSiteGroup không nhận token — site dùng Token CanhClick thì saigon.pro quản lý nhóm
+    if (adsdefender_site_token() !== '') wp_send_json_error('Quản lý nhóm site do saigon.pro thực hiện');
+
     $opts    = adsdefender_settings();
     $api_url = rtrim($opts['api_url'] ?? '', '/');
-    $secret  = $opts['secret'] ?? '';
+    $auth    = adsdefender_matomo_auth();
     $site_id = (int) ($opts['site_id'] ?? 0);
 
     $url  = $api_url . '/index.php?' . http_build_query([
@@ -1555,7 +1637,7 @@ add_action('wp_ajax_adsdefender_remove_group_tag', function () {
         'action'          => 'removeSiteGroup',
         'idSite'          => $site_id,
         'tag'             => $tag,
-        'i_am_super_user' => $secret,
+    ] + $auth + [
         'format'          => 'json',
     ]);
     $resp = wp_remote_post($url, ['timeout' => 15, 'sslverify' => adsdefender_sslverify()]);
@@ -1576,16 +1658,22 @@ add_action('wp_ajax_adsdefender_detect_matomo', function () {
 
     $api_url = esc_url_raw(trim($_POST['api_url'] ?? ''));
     $secret  = sanitize_text_field($_POST['secret'] ?? '');
+    $token   = trim(sanitize_text_field($_POST['site_token'] ?? ''));
 
-    if (empty($api_url) || empty($secret)) {
-        wp_send_json_error('Cần nhập Matomo URL và Secret Key trước.');
+    if ($token !== '' && !preg_match(ADSDEFENDER_TOKEN_RE, $token)) {
+        wp_send_json_error('Token CanhClick không đúng định dạng (cc_<SiteID>_<40 ký tự hex>).');
+    }
+    // Dùng giá trị đang nhập trên form (chưa lưu): có token thì chỉ gửi token
+    $auth = $token !== '' ? ['site_token' => $token] : ($secret !== '' ? ['i_am_super_user' => $secret] : []);
+
+    if (empty($api_url) || !$auth) {
+        wp_send_json_error('Cần nhập Matomo URL và Token CanhClick (hoặc Secret Key) trước.');
     }
 
     $api_url = rtrim($api_url, '/');
 
-    // Call AdsDefender getSitesList endpoint (uses i_am_super_user pattern, bypasses Matomo login)
-    $url = $api_url . '/index.php?' . http_build_query([
-        'i_am_super_user' => $secret,
+    // Call AdsDefender getSitesList endpoint (site_token hoặc i_am_super_user, bypasses Matomo login)
+    $url = $api_url . '/index.php?' . http_build_query($auth + [
         'module'          => 'AdsDefender',
         'action'          => 'getSitesList',
     ]);
@@ -1595,6 +1683,10 @@ add_action('wp_ajax_adsdefender_detect_matomo', function () {
         wp_send_json_error('Không kết nối được Matomo: ' . $resp->get_error_message());
     }
 
+    if (adsdefender_is_token_rejected($auth, $resp)) {
+        wp_send_json_error(ADSDEFENDER_TOKEN_ERROR_MSG . ' — máy chủ từ chối token này.');
+    }
+
     $code = wp_remote_retrieve_response_code($resp);
     $body = wp_remote_retrieve_body($resp);
     $data = json_decode($body, true);
@@ -1602,6 +1694,22 @@ add_action('wp_ajax_adsdefender_detect_matomo', function () {
     if ($code !== 200 || empty($data['success']) || !isset($data['sites'])) {
         $msg = $data['message'] ?? ('HTTP ' . $code . ' — ' . substr($body, 0, 100));
         wp_send_json_error('Lỗi: ' . $msg);
+    }
+
+    // Có token: máy chủ chỉ trả đúng 1 site — chính là site của token → điền luôn Site ID
+    if (isset($auth['site_token'])) {
+        $site = count($data['sites']) === 1 ? reset($data['sites']) : null;
+        $sid  = (int) ($site['id'] ?? 0);
+        if (!$sid) wp_send_json_error('Lỗi: máy chủ không trả về site của token.');
+        $sname = (string) ($site['name'] ?? '');
+        $surl  = (string) ($site['url'] ?? '');
+        wp_send_json_success([
+            'site_id'   => $sid,
+            'site_name' => $sname,
+            'site_url'  => $surl,
+            'all_sites' => [['id' => $sid, 'name' => $sname, 'url' => $surl]],
+            'message'   => "✅ Site của token: [{$sid}] {$sname} ({$surl})",
+        ]);
     }
 
     // Match WP home_url() against site URLs in Matomo

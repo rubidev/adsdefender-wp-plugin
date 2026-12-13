@@ -98,7 +98,7 @@ add_action('admin_init', function () {
 function adsdefender_settings_sections(): array
 {
     return [
-        'fraud_connect'   => ['enabled', 'log_enabled', 'api_url', 'secret', 'site_id', 'web_server',
+        'fraud_connect'   => ['enabled', 'log_enabled', 'api_url', 'site_token', 'secret', 'site_id', 'web_server',
                               'behind_cloudflare', 'behind_proxy', 'trusted_proxies',
                               'block_action', 'redirect_url',
                               'lockout_duration', 'ban_threshold', 'ban_period', 'ban_limit_htaccess',
@@ -207,6 +207,14 @@ function adsdefender_sanitize_settings_full(array $in): array
                             return in_array(parse_url($u, PHP_URL_SCHEME), ['http', 'https'], true) ? $u : '';
                          })(trim($in['api_url'] ?? '')),
         'secret'       => sanitize_text_field($in['secret'] ?? ''),
+        // Token CanhClick riêng của site: cc_<SiteID>_<40 hex>. Sai định dạng → báo lỗi, giữ token cũ
+        // Không có khoá site_token trong dữ liệu gửi lên (lưu bằng code) → giữ token cũ
+        'site_token'   => !array_key_exists('site_token', $in) ? (string) ($old_settings['site_token'] ?? '') : (function (string $t) use ($old_settings): string {
+                            if ($t === '' || preg_match(ADSDEFENDER_TOKEN_RE, $t)) return $t;
+                            add_settings_error('adsdefender_settings', 'bad_site_token',
+                                '⚠️ Token CanhClick không đúng định dạng (cc_SiteID_ + 40 ký tự hex) — giữ token cũ.', 'error');
+                            return (string) ($old_settings['site_token'] ?? '');
+                         })(trim(sanitize_text_field($in['site_token'] ?? ''))),
         // Để trống = 0 (chưa cấu hình). Không render "0" ra form: input có min="1"
         // nên value="0" làm trình duyệt chặn submit, buộc phải nhập Site ID mới lưu được.
         'site_id'      => max(0, (int) ($in['site_id'] ?? 0)),
