@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "download_url": "https://github.com/rubidev/adsdefender-wp-plugin/releases/download/canhclick-v1.0.0/canhclick-1.0.0.zip",
+  "details_url": "https://github.com/rubidev/adsdefender-wp-plugin/releases/tag/canhclick-v1.0.0",
+  "requires": "5.6",
+  "tested": "6.8",
+  "requires_php": "7.4",
+  "changelog": " 1.0.0   CANHCLICK 1.0 — PHIEN BAN DAU TIEN\r\n         - Doi ten tu AdsDefender thanh CanhClick, plugin nam o thu muc moi canhclick/\r\n         - Bo donate\r\n         - Site dang dung AdsDefender tu cap nhat len ban chuyen tiep 2.6.0, ban nay tu cai\r\n           CanhClick roi chuyen sang: giu nguyen cai dat, du lieu, lich dong bo Matomo\r\n         - Trang chan ghi \"Website duoc bao ve boi CanhClick\" (tat duoc o Cai dat chung →\r\n           Trang chan). Trang 404 cua An trang dang nhap khong ghi ten\r\n         - Tinh nang ke thua AdsDefender 2.5.135 (lich su: dev/CHANGELOG-adsdefender.md)"
+}
