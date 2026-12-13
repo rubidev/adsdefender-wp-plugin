@@ -178,15 +178,35 @@ Có thể dựng bản cũ bằng `git archive --format=zip --prefix=adsdefender
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `php -l` 36 file, PHP 8.4.24 | ✅ |
+| `php -l` 37 file, PHP 8.4.24 | ✅ |
 | Header WordPress đọc được (`get_file_data`) | ✅ canhclick.php: CanhClick 1.0.0; adsdefender.php: CanhClick 2.6.0 |
 | `./release.sh --build`: cấu trúc hai ZIP | ✅ đúng thư mục, không lẫn file chính gói kia, có bootstrap/migrate/firewall-rules, không có dev/ |
 | Mô phỏng `migrate.php` lấy từ chính hai ZIP đã build, hàm WordPress giả lập, mỗi bước một tiến trình PHP | ✅ 10 kịch bản: chuyển trọn vẹn (tải, đặt thư mục, đổi active_plugins, giữ auto-update, dọn thư mục tạm, xoá thư mục cũ, xoá cron, thông báo 1 lần), JSON 404, lỗi mạng, sai host, ZIP sai cấu trúc, hosting cần FTP (đều giữ nguyên bản chuyển tiếp, hẹn lại 30 phút, nhả khoá), multisite theo site (không tải), CanhClick có sẵn (không gọi mạng), đang khoá |
 | Grep `ads ?defender` / `paypal` / `donate` | ✅ chỉ còn mục 3 và `dev/CHANGELOG-adsdefender.md` (lưu trữ) |
-| WordPress thật (Playground / staging), PHP 7.4 và 8.3 | ⏳ chưa chạy — xem mục 6 |
+| `php -l` bằng PHP **7.4.33** (Playground) | ✅ sau khi sửa 1 chỗ `match()` có sẵn từ trước (xem dưới) |
+| **WordPress thật** (Playground, WP mới nhất + SQLite), trọn đường: cài bản cũ thật từ tag + cấu hình như site thật → `Plugin_Upgrader` tự cập nhật lên 2.6.0 qua kênh cũ → request admin → cron chuyển đổi → request CanhClick → mở 26 trang/tab admin | ✅ **PHP 8.3 từ 2.5.135: 26/26**, **PHP 8.3 từ 2.5.121: 26/26**, **PHP 7.4 từ 2.5.135: 26/26** |
+| Đường lỗi trên WordPress thật (`canhclick-update.json` trả 404) | ✅ vẫn chạy 2.6.0, đồng bộ Matomo vẫn chạy, thông báo lỗi + hẹn thử lại 30 phút |
 
-Mô phỏng **không** chạy `bootstrap.php` và toàn bộ plugin trong WordPress thật: chặn chạy trùng, tự kích hoạt lại,
-cập nhật qua `Plugin_Upgrader` cần thử ở staging.
+26 điều kiện tự kiểm mỗi lần chạy (`dev/playground-test/check.py`): không FATAL, không lỗi/cảnh báo PHP từ plugin;
+cập nhật lên 2.6.0 vẫn active; gói 2.6.0 không lẫn `canhclick.php`; db_version lên mốc 2.6.0; sau cron chỉ còn
+`canhclick/canhclick.php` active, đúng 1 plugin tên CanhClick 1.0.0, thư mục cũ đã xoá; cài đặt, IP thủ công, module,
+Telegram, bảng DB và số dòng giữ nguyên; cron đồng bộ còn, cron chuyển đổi đã dọn; `.htaccess` không nhân đôi;
+thông báo "Đã chuyển" hiện một lần; kênh cập nhật 1.0.0, không mời cập nhật ngược lên 2.6.0; đồng bộ Matomo OK;
+trang chặn 403 có CanhClick + giữ tiêu đề tự đặt, trang 404 không có tên; 26 trang/tab admin không exception,
+không còn chữ AdsDefender; footer CanhClick, không PayPal.
+
+Chạy lại: `dev/playground-test/run.sh` (cần Node ≥ 24; mọi request ra ngoài bị giả lập, không gọi GitHub / Matomo thật).
+
+Chưa kiểm được trong Playground: lỗi JavaScript trên trình duyệt (bộ thử dựng trang bằng PHP), MySQL thật
+(Playground dùng SQLite), ghi `.htaccess` của System Tweaks (Playground không phải Apache/LiteSpeed).
+
+### PHP 7.4: lỗi có sẵn từ trước, đã sửa
+
+- `includes/malware-scanner.php` dùng `match()` (chỉ có từ PHP 8.0) dù header khai `Requires PHP: 7.4`.
+  Đã đổi sang mảng tra cứu, kết quả như cũ. Đây là chỗ duy nhất trong repo không qua được trình phân tích PHP 7.4.
+- Hệ quả với site thật: bản **2.5.135** sập trên PHP 7.4 nếu bật module Bảo mật; bản **2.5.121** sập trên PHP 7.4
+  trong mọi trường hợp (`match()` trong `admin/menu.php`, file luôn nạp). Vậy 19 site đang chạy đều ở PHP ≥ 8.0,
+  hoặc đang tắt module Bảo mật (chỉ với 2.5.135).
 
 ## 8. Rủi ro và giới hạn đã biết
 
