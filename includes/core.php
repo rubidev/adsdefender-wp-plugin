@@ -684,6 +684,8 @@ function adsdefender_is_self_ip(string $ip): bool
 function adsdefender_never_block(string $ip): bool
 {
     if (adsdefender_is_self_ip($ip)) return true;
+    // Máy chủ xác minh Token CanhClick (track.saigon.pro) — khoá nó thì không lấy được token
+    if (defined('ADSDEFENDER_CLAIM_VERIFIER') && $ip === ADSDEFENDER_CLAIM_VERIFIER) return true;
     return function_exists('adsdefender_lg_is_google_ip') && adsdefender_lg_is_google_ip($ip);
 }
 
@@ -821,6 +823,13 @@ function adsdefender_sync_now(): bool
     }
     // Token sai / của site khác → báo lỗi, GIỮ NGUYÊN danh sách IP đang chặn
     if (adsdefender_is_token_rejected($auth, $response)) {
+        // Token có thể đã bị đổi phía máy chủ → lấy lại tự động 1 lần (theo backoff) rồi đồng bộ lại
+        static $reclaimed = false;
+        if (!$reclaimed && function_exists('adsdefender_auto_claim')) {
+            $reclaimed = true;
+            $r = adsdefender_auto_claim('rejected', false);
+            if (!empty($r['ok'])) return adsdefender_sync_now();
+        }
         update_option('adsdefender_last_error', ADSDEFENDER_TOKEN_ERROR_MSG);
         return false;
     }
@@ -881,6 +890,9 @@ function adsdefender_check_ip()
 {
     $opts = adsdefender_settings();
     if (empty($opts['enabled'])) return;
+
+    // Máy chủ đọc challenge khi đang lấy Token CanhClick → không chặn
+    if (function_exists('adsdefender_is_token_challenge_request') && adsdefender_is_token_challenge_request()) return;
 
     // Skip các request hệ thống — không block
     if (defined('WP_CLI')         && WP_CLI)         return;

@@ -1,6 +1,18 @@
 # CanhClick — Changelog
 
 ```text
+ 1.2.0   TU LAY TOKEN CANHCLICK, KHONG CAN DAN TAY
+         - Plugin tu xac minh ten mien voi track.saigon.pro va lay Token CanhClick + Site ID:
+           luc kich hoat, lan dau chay ban nay, va trong cron dong bo khi chua co token
+         - May chu doi token (tra 403) → tu lay lai 1 lan roi dong bo lai
+         - Lay duoc token thi bo Secret Key (khoa chung cu); TrackSG ID dong bo theo Site ID
+         - Nut "Lay token tu dong" o Chong Click Fraud → Ket noi; hien trang thai token (tu
+           dong / dan tay), lan lay gan nhat, loi gan nhat kem giai thich
+         - Loi thi cho 15 phut → 1 gio → 6 gio → 24 gio. Site localhost / IP / khong HTTPS
+           khong goi may chu, chi bao huong dan dan token tay
+         - Firewall / rate limit / chan IP cua plugin khong chan may chu xac minh
+           (IP 103.209.35.134) khi dang lay token
+         - Lay token that bai ma con Secret Key thi van dong bo bang Secret Key nhu 1.1.0
  1.1.0   TOKEN CANHCLICK RIENG CHO TUNG SITE
          - Them o "Token CanhClick" (Chong Click Fraud → Ket noi): token rieng cua site do
            saigon.pro cap. Co token thi plugin chi gui token khi dong bo, khong gui Secret Key
