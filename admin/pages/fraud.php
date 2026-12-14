@@ -36,11 +36,25 @@ function adsdefender_fraud_tab_connect(): void
                 class="regular-text" placeholder="https://track.saigon.pro/"></td>
         </tr>
         <tr>
+            <th>Token CanhClick</th>
+            <td>
+                <input type="password" name="adsdefender_settings[site_token]" id="ads-site-token"
+                    value="<?php echo esc_attr($opts['site_token'] ?? ''); ?>" class="regular-text" autocomplete="new-password"
+                    spellcheck="false" placeholder="cc_…" pattern="cc_[0-9]+_[0-9a-f]{40}"
+                    title="Dạng cc_SiteID_ + 40 ký tự hex">
+                <p class="description" style="margin-top:4px">
+                    Token riêng của website này do saigon.pro cấp. Đã có token thì không cần Secret Key —
+                    plugin chỉ gửi token khi đồng bộ.
+                </p>
+            </td>
+        </tr>
+        <tr>
             <th>Secret Key</th>
             <td>
                 <input type="password" name="adsdefender_settings[secret]" id="ads-secret"
                     value="<?php echo esc_attr($opts['secret'] ?? ''); ?>" class="regular-text" autocomplete="new-password">
                 <p class="description" style="margin-top:4px">
+                    Cách cũ, chỉ dùng khi chưa có Token CanhClick.
                     Lấy tại: <b>Matomo → ⚙️ → Personal Settings → Security → Auth token</b>
                 </p>
             </td>
@@ -261,10 +275,11 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.addEventListener('click', function() {
             var url    = document.getElementById('ads-api-url').value.trim();
             var secret = document.getElementById('ads-secret').value.trim();
+            var token  = document.getElementById('ads-site-token').value.trim();
 
-            if (!url || !secret) {
+            if (!url || (!secret && !token)) {
                 msg.style.color = '#d63638';
-                msg.textContent = '⚠️ Cần nhập Matomo URL và Secret Key trước.';
+                msg.textContent = '⚠️ Cần nhập Matomo URL và Token CanhClick (hoặc Secret Key) trước.';
                 return;
             }
 
@@ -277,7 +292,7 @@ document.addEventListener('DOMContentLoaded', function() {
             fd.append('action',  'adsdefender_detect_matomo');
             fd.append('nonce',   nonce);
             fd.append('api_url', url);
-            fd.append('secret',  secret);
+            if (token) fd.append('site_token', token); else fd.append('secret', secret);
 
             fetch(ajaxurl, { method: 'POST', body: fd })
                 .then(function(r) { return r.json(); })
@@ -341,17 +356,23 @@ function adsdefender_fraud_tab_groups(): void
     <p style="color:#666;max-width:640px">Sites cùng tag sẽ chia sẻ danh sách IP fraud. Khi site này phát hiện IP click fraud → block ngay trên tất cả sites cùng tag.</p>
     <?php
     $api_url = rtrim($opts['api_url'] ?? '', '/');
-    $secret  = $opts['secret'] ?? '';
+    $auth    = adsdefender_matomo_auth();
     $site_id = (int) ($opts['site_id'] ?? 0);
+    // Có Token CanhClick: chỉ xem nhóm (getSiteGroups nhận token); thêm / xoá tag thì không
+    $can_manage = adsdefender_can_manage_site_groups();
     $groups_preview = [];
-    if ($api_url && $secret && $site_id) {
+    if ($api_url && $auth && $site_id) {
         $groups_preview = adsdefender_fetch_site_group_preview();
     }
     ?>
     <div id="ads-groups-wrap">
-        <?php if (empty($api_url) || empty($secret) || empty($site_id)): ?>
-        <p style="color:#b32d2e">⚠️ Cần cấu hình Matomo URL, Secret Key và Site ID trước.</p>
+        <?php if (empty($api_url) || !$auth || empty($site_id)): ?>
+        <p style="color:#b32d2e">⚠️ Cần cấu hình Matomo URL, Token CanhClick (hoặc Secret Key) và Site ID trước.</p>
         <?php else: ?>
+
+        <?php if (!$can_manage): ?>
+        <p class="description" style="margin-bottom:12px">ℹ️ Quản lý nhóm site do saigon.pro thực hiện.</p>
+        <?php endif; ?>
 
         <div id="ads-current-tags" style="margin-bottom:12px">
             <?php if (!empty($groups_preview)): ?>
@@ -360,8 +381,10 @@ function adsdefender_fraud_tab_groups(): void
                 <span class="ads-tag-chip" data-tag="<?php echo esc_attr($t); ?>"
                     style="display:inline-flex;align-items:center;gap:4px;background:#e8f0fe;border:1px solid #4a90d9;border-radius:12px;padding:2px 10px;margin:2px;font-size:13px">
                     <?php echo esc_html($t); ?>
+                    <?php if ($can_manage): ?>
                     <button type="button" class="ads-remove-tag" data-tag="<?php echo esc_attr($t); ?>"
                         style="background:none;border:none;cursor:pointer;color:#d63638;font-size:15px;line-height:1;padding:0 0 0 2px">&times;</button>
+                    <?php endif; ?>
                 </span>
                 <?php endforeach; ?>
             <?php else: ?>
@@ -369,12 +392,14 @@ function adsdefender_fraud_tab_groups(): void
             <?php endif; ?>
         </div>
 
+        <?php if ($can_manage): ?>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px">
             <input type="text" id="ads-new-tag" placeholder="Tên tag (vd: dien-lanh)" class="regular-text"
                 style="max-width:220px;font-family:monospace" pattern="[a-z0-9\-]+" title="Chỉ chữ thường, số và dấu gạch ngang">
             <button type="button" id="ads-add-tag" class="button button-primary">+ Thêm tag</button>
             <span id="ads-tag-msg" style="font-size:13px;color:#2271b1"></span>
         </div>
+        <?php endif; ?>
 
         <div id="ads-group-preview">
             <?php if (!empty($groups_preview)): ?>
@@ -403,6 +428,7 @@ function adsdefender_fraud_tab_groups(): void
             <?php endif; ?>
         </div>
 
+        <?php if ($can_manage): ?>
         <script>
         (function(){
             const nonce = '<?php echo esc_js(wp_create_nonce('adsdefender_groups')); ?>';
@@ -487,6 +513,7 @@ function adsdefender_fraud_tab_groups(): void
             bindRemove();
         })();
         </script>
+        <?php endif; ?>
         <?php endif; ?>
     </div><!-- /ads-groups-wrap -->
     <?php

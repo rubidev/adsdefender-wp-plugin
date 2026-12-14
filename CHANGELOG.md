@@ -1,6 +1,15 @@
 # CanhClick — Changelog
 
 ```text
+ 1.1.0   TOKEN CANHCLICK RIENG CHO TUNG SITE
+         - Them o "Token CanhClick" (Chong Click Fraud → Ket noi): token rieng cua site do
+           saigon.pro cap. Co token thi plugin chi gui token khi dong bo, khong gui Secret Key
+         - Chua co token thi van chay bang Secret Key nhu 1.0.0
+         - "Tu dong phat hien" Site ID dung token: dien luon site cua token
+         - Token sai / cua site khac: bao "Token CanhClick khong hop le" o dau trang quan
+           tri, GIU NGUYEN danh sach IP dang chan
+         - Dung token thi them / xoa nhom site (Cross-site) do saigon.pro thuc hien
+         - Nhat ky quan tri khong con ghi Token / Secret Key khi doi cai dat
  1.0.0   CANHCLICK 1.0 — PHIEN BAN DAU TIEN
          - Doi ten tu AdsDefender thanh CanhClick, plugin nam o thu muc moi canhclick/
          - Bo donate

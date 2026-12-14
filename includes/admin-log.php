@@ -160,6 +160,20 @@ add_action('updated_option', function (string $option, $old, $new) {
         return;
     }
 
+    // Không ghi Token CanhClick / Secret Key vào log: thay bằng dấu vân tay ngắn
+    // (vẫn thấy được là đã đổi, không lộ giá trị)
+    if ($option === 'adsdefender_settings') {
+        $mask = function ($v) {
+            if (!is_array($v)) return $v;
+            foreach (['site_token', 'secret'] as $k) {
+                if (!empty($v[$k]) && is_string($v[$k])) $v[$k] = '[ẩn:' . substr(hash('sha256', $v[$k]), 0, 6) . ']';
+            }
+            return $v;
+        };
+        $old = $mask($old);
+        $new = $mask($new);
+    }
+
     $old_str = is_scalar($old) ? (string)$old : json_encode($old);
     $new_str = is_scalar($new) ? (string)$new : json_encode($new);
     if ($old_str === $new_str) return;
