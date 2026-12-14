@@ -13,6 +13,15 @@ if (!defined('ABSPATH')) exit;
 function adsdefender_fraud_tab_connect(): void
 {
     $opts = adsdefender_settings();
+    // Kết quả nút "Lấy token tự động" (chi tiết lỗi nằm ở khối trạng thái bên dưới)
+    $cc_claim = sanitize_key($_GET['cc_claim'] ?? '');
+    if ($cc_claim === 'ok') {
+        echo '<div class="notice notice-success is-dismissible"><p>✅ Đã lấy Token CanhClick và lưu Site ID. Đã đồng bộ với máy chủ.</p></div>';
+    } elseif ($cc_claim === 'err' && function_exists('adsdefender_claim_state')) {
+        $cc_s = adsdefender_claim_state();
+        echo '<div class="notice notice-error is-dismissible"><p>⛔ Chưa lấy được Token CanhClick: '
+            . esc_html(adsdefender_claim_error_text((string) $cc_s['code'])) . '</p></div>';
+    }
     adsdefender_settings_form_open('fraud_connect');
     ?>
     <table class="form-table">
@@ -43,9 +52,10 @@ function adsdefender_fraud_tab_connect(): void
                     spellcheck="false" placeholder="cc_…" pattern="cc_[0-9]+_[0-9a-f]{40}"
                     title="Dạng cc_SiteID_ + 40 ký tự hex">
                 <p class="description" style="margin-top:4px">
-                    Token riêng của website này do saigon.pro cấp. Đã có token thì không cần Secret Key —
-                    plugin chỉ gửi token khi đồng bộ.
+                    Token riêng của website này. Plugin tự lấy bằng cách xác minh tên miền với track.saigon.pro;
+                    chỉ cần dán tay trong trường hợp đặc biệt. Đã có token thì không cần Secret Key.
                 </p>
+                <?php if (function_exists('adsdefender_claim_status_html')) echo adsdefender_claim_status_html(); ?>
             </td>
         </tr>
         <tr>

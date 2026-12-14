@@ -1,0 +1,20 @@
+<?php // Claim lỗi: backoff, vẫn đồng bộ bằng Secret Key; 429; lần cron kế không gọi lại
+define('T_STEP', 'fail'); require '/test/lib.php'; require '/test/claim/clib.php';
+t_boot(false, true);
+t_flag('claim_mode', 'site_not_found');
+$o = t_opts(); unset($o['site_token']); $o['secret'] = T_SECRET; update_option('adsdefender_settings', $o); adsdefender_settings(true);
+$n = t_http_count();
+do_action('adsdefender_sync_cron');
+$h = t_http_since($n);
+t_log('cron1', array_map(function ($r) { return isset($r['claim']) ? 'claim:' . $r['code'] : $r['action'] . ':' . $r['auth'] . ':' . $r['code']; }, $h));
+t_log('claim1', t_claim_view());
+t_log('last_error', get_option('adsdefender_last_error', ''));
+$n = t_http_count();
+do_action('adsdefender_sync_cron');
+t_log('cron2_claims', count(array_filter(t_http_since($n), function ($r) { return isset($r['claim']); })));
+t_flag('claim_mode', 'rate_limited');
+t_log('manual_429', adsdefender_claim_token('manual'));
+t_log('claim2', t_claim_view());
+t_log('backoff_steps', array_map('adsdefender_claim_backoff', [1, 2, 3, 4, 5, 9]));
+t_log('status_html_has_text', strpos(adsdefender_claim_status_html(), 'Thử quá nhiều lần') !== false);
+t_flag('claim_mode', null);

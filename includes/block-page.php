@@ -108,6 +108,10 @@ function adsdefender_block_texts(string $reason): array
  */
 function adsdefender_block_response(string $reason = 'fraud', int $status = 403, int $retry = 0): void
 {
+    // Máy chủ đọc challenge khi đang lấy Token CanhClick: mọi module (firewall, rate limit, geo,
+    // threat intel…) đều không chặn. Chỉ đúng trong 5 phút đang chờ claim, đúng route REST đó.
+    if (function_exists('adsdefender_is_token_challenge_request') && adsdefender_is_token_challenge_request()) return;
+
     $GLOBALS['adsdefender_block_reason'] = $reason;     // Live Traffic đọc ở shutdown
     if (!defined('DONOTCACHEPAGE'))   define('DONOTCACHEPAGE', true);
     if (!defined('DONOTCACHEOBJECT')) define('DONOTCACHEOBJECT', true);

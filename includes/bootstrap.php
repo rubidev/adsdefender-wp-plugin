@@ -70,6 +70,7 @@ function adsdefender_module_enabled(string $module): bool
 // Thứ tự nạp giữ nguyên như trước khi có module (thứ tự đăng ký hook không đổi)
 foreach ([
     ['core.php',             null],
+    ['token-claim.php',      null],        // tự lấy Token CanhClick (xác minh tên miền)
     ['block-page.php',       null],        // trang chặn dùng chung cho mọi module
     ['live-traffic.php',     null],        // ghi truy cập — tự tắt khi lt_enabled = 0
     ['security-log.php',     null],        // dashboard đọc thống kê kể cả khi tắt Bảo mật
@@ -166,6 +167,8 @@ function adsdefender_activate_tasks(bool $sync = true): void
     if (function_exists('adsdefender_hl_flush_rules'))     adsdefender_hl_flush_rules();
     if (function_exists('adsdefender_st_update_htaccess')) adsdefender_st_update_htaccess();
     update_option('adsdefender_active_main', ADSDEFENDER_PLUGIN_SLUG, true);
+    // Chưa có Token CanhClick → hẹn lấy tự động ngay trong cron (không bắt request này chờ)
+    if (function_exists('adsdefender_schedule_claim')) adsdefender_schedule_claim();
     if ($sync) adsdefender_sync_now();
 }
 
@@ -175,6 +178,7 @@ register_activation_hook(ADSDEFENDER_MAIN_FILE, function () {
 
 register_deactivation_hook(ADSDEFENDER_MAIN_FILE, function () {
     wp_clear_scheduled_hook(ADSDEFENDER_CRON_HOOK);
+    if (defined('ADSDEFENDER_CLAIM_EVENT')) wp_clear_scheduled_hook(ADSDEFENDER_CLAIM_EVENT);
     if (function_exists('adsdefender_st_remove_htaccess')) adsdefender_st_remove_htaccess();
 });
 
