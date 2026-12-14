@@ -30,8 +30,11 @@ for d in sorted(glob.glob(os.path.join(HERE, 'out-php*'))):
         ('1.1.0 nạp, chỉ 1 plugin CanhClick 1.1.0', (get('notoken', 'loaded') or {}).get('version') == '1.1.0'
             and [v for f, v in upd.get('plugins', {}).items() if 'akismet' not in f and 'hello' not in f] == ['CanhClick 1.1.0']
             and upd.get('dirs') == {'adsdefender': False, 'canhclick': True}),
+        # Cron: snapshot cài đặt chụp trước migration lần đầu của 1.0.0 (cùng request kích hoạt),
+        # request sau 1.0.0 tự thêm selfip_detect / ti_sync → chỉ đòi cron cũ còn đủ
         ('cài đặt / IP thủ công / module / Telegram / bảng / cron giữ nguyên',
-            all(same(k) for k in ('settings', 'manual_ips', 'modules', 'telegram', 'blocked_ips', 'tables', 'crons'))),
+            all(same(k) for k in ('settings', 'manual_ips', 'modules', 'telegram', 'blocked_ips', 'tables'))
+            and set(before.get('crons', [])) <= set(upd.get('crons', []))),
         # ── Không token
         ('không token: đồng bộ OK, chỉ gửi i_am_super_user', get('notoken', 'sync') is True and all_super(http('notoken'))
             and acts(http('notoken')) == ['getBlockedIPs', 'getBlockedVisitors'] and not get('notoken', 'last_error')),
