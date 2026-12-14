@@ -292,7 +292,9 @@ add_action('admin_post_adsdefender_claim_token', function () {
     $back = function_exists('adsdefender_admin_url')
         ? adsdefender_admin_url('adsdefender-fraud', 'connect')
         : admin_url('admin.php?page=adsdefender-fraud');
-    wp_safe_redirect(add_query_arg('cc_claim', $r['ok'] ? 'ok' : 'err', $back));
+    // URL do chính plugin dựng (trang admin) — wp_safe_redirect sẽ đổi sang Bảng tin khi
+    // siteurl khác tên miền home_url
+    wp_redirect(add_query_arg('cc_claim', $r['ok'] ? 'ok' : 'err', $back));
     exit;
 });
 
