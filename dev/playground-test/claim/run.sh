@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Thử CanhClick 1.2.0 (tự lấy Token CanhClick) trên WordPress thật (Playground, SQLite).
+# Thử CanhClick ≥ 1.2.0 (tự lấy Token CanhClick) trên WordPress thật (Playground, SQLite).
 # track.saigon.pro được giả lập trong claim/mock.php (claimSiteToken đọc challenge qua REST route
 # của chính site) — không gọi máy chủ thật.
 #   dev/playground-test/claim/run.sh        → PHP 8.3 và 7.4

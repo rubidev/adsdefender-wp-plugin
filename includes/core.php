@@ -20,17 +20,36 @@ add_action('update_option_adsdefender_settings', function () {
 // ─── Đường dẫn của request ────────────────────────────────────────────────────
 
 /**
- * Path của request hiện tại, đã gộp các dấu "/" lặp ("/a//b" → "/a/b").
- * parse_url('//xmlrpc.php') hiểu "xmlrpc.php" là TÊN MÁY → path rỗng, trong khi web
- * server vẫn chạy xmlrpc.php. Bot dùng "//xmlrpc.php", "//wp-login.php" để lách mọi
- * kiểm tra theo đường dẫn → mọi chỗ xét path phải đi qua hàm này.
+ * Path của request hiện tại như web server hiểu: gộp "/" lặp ("/a//b" → "/a/b"), giải
+ * "/./" và "/../", "%2e" → ".". parse_url('//xmlrpc.php') hiểu "xmlrpc.php" là TÊN MÁY
+ * → path rỗng, trong khi web server vẫn chạy xmlrpc.php; "/./xmlrpc.php",
+ * "/wp-content/../xmlrpc.php" cũng vậy. Mọi chỗ xét path phải đi qua hàm này.
+ * Muốn biết FILE PHP nào đang chạy (chống cả "/xmlrpc.php/x" — PATH_INFO) thì dùng
+ * adsdefender_request_script(), không suy từ path.
  */
 function adsdefender_request_path(): string
 {
     $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
     if (preg_match('#^[a-z][a-z0-9+.-]*://[^/?\#]*#i', $uri, $m)) $uri = substr($uri, strlen($m[0]));
-    $path = '/' . ltrim((string) preg_replace('/[?#].*$/s', '', $uri), '/');
-    return (string) preg_replace('#/{2,}#', '/', $path);
+    $path = (string) preg_replace('/[?#].*$/s', '', $uri);
+    $path = (string) preg_replace(['/%2e/i', '#/{2,}#'], ['.', '/'], '/' . ltrim($path, '/'));
+    $out  = [];
+    foreach (explode('/', $path) as $seg) {
+        if ($seg === '.') continue;
+        if ($seg === '..') { if (count($out) > 1) array_pop($out); continue; }
+        $out[] = $seg;
+    }
+    $res = implode('/', $out);
+    if (preg_match('#/\.\.?$#', $path)) $res .= '/';
+    return $res === '' ? '/' : $res;
+}
+
+/** Tên file PHP đang thực sự chạy (chữ thường), vd "xmlrpc.php", "wp-login.php", "index.php" */
+function adsdefender_request_script(): string
+{
+    $f = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
+    if ($f === '') $f = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+    return strtolower(basename(str_replace('\\', '/', $f)));
 }
 
 // ─── Xác thực với máy chủ Matomo ──────────────────────────────────────────────
@@ -920,9 +939,9 @@ function adsdefender_check_ip()
     // Heartbeat AJAX → skip
     if (wp_doing_ajax() && ($_POST['action'] ?? '') === 'heartbeat') return;
 
-    // Trang block — không được check/redirect, tránh redirect loop
-    $uri = $_SERVER['REQUEST_URI'] ?? '';
-    if (strpos($uri, '/adsdefender-blocked') !== false) return;
+    // (Bỏ ngoại lệ "/adsdefender-blocked" trong URL: từ 2.5.122 trang chặn hiện tại chỗ,
+    // không chuyển hướng — ngoại lệ cũ chỉ còn tác dụng cho IP bị chặn lách bằng
+    // "?x=/adsdefender-blocked".)
 
     $ip = adsdefender_get_real_ip();
     if (!$ip) return;
@@ -1543,9 +1562,6 @@ add_action('init', function () {
     if (empty($opts['enabled'])) return;
     if (is_admin() || (defined('DOING_CRON') && DOING_CRON)) return;
 
-    // Trang block — bỏ qua hoàn toàn, tránh redirect loop
-    $uri = $_SERVER['REQUEST_URI'] ?? '';
-    if (strpos($uri, '/adsdefender-blocked') !== false) return;
 
     $ip = adsdefender_get_real_ip();
     if (!$ip) return;

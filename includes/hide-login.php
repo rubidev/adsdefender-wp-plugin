@@ -67,8 +67,9 @@ add_filter('xmlrpc_enabled', function ($enabled) {
 
 add_action('setup_theme', function () {
     if (!adsdefender_xmlrpc_disabled()) return;
-    $path = adsdefender_hl_get_request_path();
-    if ($path === 'xmlrpc.php') {
+    // Xét FILE đang chạy, không chỉ URL: "/xmlrpc.php/x", "/./xmlrpc.php" vẫn chạy xmlrpc.php
+    if ((defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) || adsdefender_request_script() === 'xmlrpc.php'
+        || adsdefender_hl_get_request_path() === 'xmlrpc.php') {
         status_header(403);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'XML-RPC disabled.';

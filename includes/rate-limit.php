@@ -34,10 +34,13 @@ function adsdefender_rl_opts(): array
 
 // ─── Skip static file requests ───────────────────────────────────────────────
 
+// Chỉ xét ĐƯỜNG DẪN (không xét query) và chỉ khi WordPress đang chạy qua index.php
+// (file tĩnh không tồn tại → WP trả 404). Bản cũ xét cả query → "/wp-login.php?x=a.png",
+// "/xmlrpc.php/a.png" được coi là file tĩnh và thoát rate limit.
 function adsdefender_rl_is_static(): bool
 {
-    $uri = $_SERVER['REQUEST_URI'] ?? '';
-    return (bool) preg_match('/\.(jpg|jpeg|gif|png|webp|svg|ico|css|js|woff|woff2|ttf|eot|otf|mp4|mp3|pdf|zip)(\?.*)?$/i', $uri);
+    if (adsdefender_request_script() !== 'index.php') return false;
+    return (bool) preg_match('/\.(jpg|jpeg|gif|png|webp|svg|ico|css|js|woff|woff2|ttf|eot|otf|mp4|mp3|pdf|zip)$/i', adsdefender_request_path());
 }
 
 // ─── Record request ───────────────────────────────────────────────────────────

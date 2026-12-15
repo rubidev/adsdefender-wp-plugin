@@ -1,12 +1,17 @@
 # CanhClick — Changelog
 
 ```text
- 1.2.1   SUA LO HONG "//xmlrpc.php"
-         - "Disable /xmlrpc.php" bi lach bang 2 dau gach: //xmlrpc.php?rsd van tra XML,
-           POST //xmlrpc.php van vao duoc XML-RPC (PHP hieu "//xmlrpc.php" la ten may,
-           duong dan rong). Moi cho xet duong dan nay di qua 1 ham chung, gop "/" lap
-         - Cung loi do: nhan dien bot POST //wp-login.php / //xmlrpc.php, mien tru geo,
-           bo qua file tinh trong Live Traffic, URL an dang nhap dang //slug
+ 1.2.1   VA 3 LO HONG BI LACH
+         - "Disable /xmlrpc.php" bi lach: //xmlrpc.php, /./xmlrpc.php, /wp-content/../xmlrpc.php,
+           /xmlrpc.php/x van tra XML va vao duoc XML-RPC. Nay xet file PHP dang chay
+           (XMLRPC_REQUEST, SCRIPT_FILENAME), khong suy tu URL
+         - IP bi chan van vao duoc site neu URL chua "/adsdefender-blocked" o bat ky dau
+           (vd /?x=/adsdefender-blocked). Bo ngoai le cu nay (trang chan da hien tai cho
+           tu 2.5.122, khong con chuyen huong)
+         - Rate limit coi "/wp-login.php?x=a.png", "/xmlrpc.php/a.png" la file tinh → khong dem.
+           Nay chi xet duong dan (khong xet query) va chi khi WordPress chay qua index.php
+         - Ham chung adsdefender_request_path(): gop "/" lap, giai /./ va /../ — dung cho
+           nhan dien bot dang nhap, mien tru geo, Live Traffic, URL an dang nhap, Contact bar
  1.2.0   TU LAY TOKEN CANHCLICK, KHONG CAN DAN TAY
          - Plugin tu xac minh ten mien voi track.saigon.pro va lay Token CanhClick + Site ID:
            luc kich hoat, lan dau chay ban nay, va trong cron dong bo khi chua co token

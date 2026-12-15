@@ -30,7 +30,12 @@ add_filter('pre_http_request', function ($pre, $args, $url) {
     $gh = 'https://github.com/rubidev/adsdefender-wp-plugin/releases/download/';
 
     if (strpos($url, 'canhclick-update.json') !== false) {
-        return $res(['version' => '1.2.0', 'download_url' => $gh . 'canhclick-v1.2.0/canhclick-1.2.0.zip',
+        // Bản mới = gói vừa build từ HEAD (1.2.0, 1.2.1…), không phải 1.1.0 tải từ GitHub
+        $new = '';
+        foreach (glob($B . 'canhclick-*.zip') as $z) {
+            if (preg_match('#canhclick-([\d.]+)\.zip$#', $z, $mm) && $mm[1] !== '1.1.0') $new = $mm[1];
+        }
+        return $res(['version' => $new, 'download_url' => $gh . 'canhclick-v' . $new . '/canhclick-' . $new . '.zip',
             'details_url' => 'https://github.com/x', 'changelog' => 'test']);
     }
     if (preg_match('#^https://github\.com/.+/releases/download/[^/]+/([\w.-]+\.zip)$#', $url, $m)) {

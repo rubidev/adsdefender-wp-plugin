@@ -252,9 +252,11 @@ function adsdefender_lt_tracking(string $url, string $referer): array
 function adsdefender_is_login_bot_request(): bool
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return false;
-    $path = strtolower(adsdefender_request_path());
-    if (str_ends_with($path, '/xmlrpc.php')) return true;
-    return str_ends_with($path, '/wp-login.php') && adsdefender_is_login_bot_request_wplogin();
+    $path   = strtolower(adsdefender_request_path());
+    $script = adsdefender_request_script();
+    if ($script === 'xmlrpc.php' || str_ends_with($path, '/xmlrpc.php')) return true;
+    return ($script === 'wp-login.php' || str_ends_with($path, '/wp-login.php'))
+        && adsdefender_is_login_bot_request_wplogin();
 }
 
 /** Phần form đăng nhập (không xét đường dẫn — trang login có thể bị đổi slug bởi Hide Login) */
