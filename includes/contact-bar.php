@@ -26,7 +26,7 @@ function adsdefender_contact_is_hidden(string $rules): bool
 
     $post_id = is_singular() ? (int) get_queried_object_id() : 0;
     $slug    = $post_id ? (string) get_post_field('post_name', $post_id) : '';
-    $path    = '/' . trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/', '/');
+    $path    = '/' . trim(adsdefender_request_path(), '/');
 
     foreach (preg_split('/[\r\n,]+/', $rules) as $rule) {
         $rule = trim($rule);

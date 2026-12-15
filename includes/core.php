@@ -17,6 +17,22 @@ add_action('update_option_adsdefender_settings', function () {
     adsdefender_settings(true);
 }, 10, 0);
 
+// ─── Đường dẫn của request ────────────────────────────────────────────────────
+
+/**
+ * Path của request hiện tại, đã gộp các dấu "/" lặp ("/a//b" → "/a/b").
+ * parse_url('//xmlrpc.php') hiểu "xmlrpc.php" là TÊN MÁY → path rỗng, trong khi web
+ * server vẫn chạy xmlrpc.php. Bot dùng "//xmlrpc.php", "//wp-login.php" để lách mọi
+ * kiểm tra theo đường dẫn → mọi chỗ xét path phải đi qua hàm này.
+ */
+function adsdefender_request_path(): string
+{
+    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    if (preg_match('#^[a-z][a-z0-9+.-]*://[^/?\#]*#i', $uri, $m)) $uri = substr($uri, strlen($m[0]));
+    $path = '/' . ltrim((string) preg_replace('/[?#].*$/s', '', $uri), '/');
+    return (string) preg_replace('#/{2,}#', '/', $path);
+}
+
 // ─── Xác thực với máy chủ Matomo ──────────────────────────────────────────────
 //
 // Token CanhClick (adsdefender_settings['site_token']) là token riêng của từng site,

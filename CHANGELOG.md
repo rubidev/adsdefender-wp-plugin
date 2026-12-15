@@ -1,6 +1,12 @@
 # CanhClick — Changelog
 
 ```text
+ 1.2.1   SUA LO HONG "//xmlrpc.php"
+         - "Disable /xmlrpc.php" bi lach bang 2 dau gach: //xmlrpc.php?rsd van tra XML,
+           POST //xmlrpc.php van vao duoc XML-RPC (PHP hieu "//xmlrpc.php" la ten may,
+           duong dan rong). Moi cho xet duong dan nay di qua 1 ham chung, gop "/" lap
+         - Cung loi do: nhan dien bot POST //wp-login.php / //xmlrpc.php, mien tru geo,
+           bo qua file tinh trong Live Traffic, URL an dang nhap dang //slug
  1.2.0   TU LAY TOKEN CANHCLICK, KHONG CAN DAN TAY
          - Plugin tu xac minh ten mien voi track.saigon.pro va lay Token CanhClick + Site ID:
            luc kich hoat, lan dau chay ban nay, va trong cron dong bo khi chua co token
