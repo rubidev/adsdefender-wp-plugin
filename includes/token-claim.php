@@ -272,7 +272,7 @@ function adsdefender_is_token_challenge_request(): bool
 
     $route = isset($_GET['rest_route']) ? trim((string) wp_unslash($_GET['rest_route']), '/') : '';
     if ($route === '') {
-        $path   = (string) wp_parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        $path   = adsdefender_request_path();
         $prefix = '/' . trim(function_exists('rest_get_url_prefix') ? rest_get_url_prefix() : 'wp-json', '/') . '/';
         $pos    = strpos($path, $prefix);
         if ($pos !== false) $route = trim(substr($path, $pos + strlen($prefix)), '/');

@@ -2,6 +2,9 @@ import glob, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 total_fail = 0
+# Bản mới = gói vừa build (build/canhclick-X.zip khác 1.1.0)
+NEW = next((os.path.basename(z)[10:-4] for z in glob.glob(os.path.join(HERE, 'build', 'canhclick-*.zip'))
+            if not z.endswith('-1.1.0.zip')), '?')
 for d in sorted(glob.glob(os.path.join(HERE, 'out-php*'))):
     run = os.path.basename(d)[4:]
     rows = [json.loads(l) for l in open(os.path.join(d, 'results.jsonl'), encoding='utf-8')]
@@ -23,12 +26,12 @@ for d in sorted(glob.glob(os.path.join(HERE, 'out-php*'))):
         ('không lỗi/cảnh báo PHP từ plugin', not any(r['k'] == 'php_error' for r in rows)),
         # ── Nâng cấp
         ('1.1.0 cài, đồng bộ bằng Secret Key', get('install', 'activate') == 'ok' and get('install', 'sync') is True),
-        ('1.1.0 được mời lên 1.2.0, cập nhật OK, vẫn active', get('update', 'offer') == '1.2.0' and get('update', 'upgrade') is True
+        (f'1.1.0 được mời lên {NEW}, cập nhật OK, vẫn active', get('update', 'offer') == NEW and get('update', 'upgrade') is True
             and get('update', 'active_after_upgrade') == ['canhclick/canhclick.php']),
-        ('1.2.0 nạp, chỉ 1 plugin CanhClick 1.2.0', get('firstrun', 'version') == '1.2.0'
-            and [v for f, v in after.get('plugins', {}).items() if 'akismet' not in f and 'hello' not in f] == ['CanhClick 1.2.0']),
+        (f'{NEW} nạp, chỉ 1 plugin CanhClick {NEW}', get('firstrun', 'version') == NEW
+            and [v for f, v in after.get('plugins', {}).items() if 'akismet' not in f and 'hello' not in f] == [f'CanhClick {NEW}']),
         # ── Claim lần đầu (cron)
-        ('lần đầu chạy 1.2.0: hẹn claim ngay', get('firstrun', 'event_scheduled') is True),
+        (f'lần đầu chạy {NEW}: hẹn claim ngay', get('firstrun', 'event_scheduled') is True),
         ('claim POST đúng: domain, idSite=5, challenge 48 ký tự, không gửi token/secret',
             len(claims) == 1 and c.get('method') == 'POST' and sorted(c.get('keys', [])) == ['challenge', 'domain', 'idSite']
             and c.get('domain') == 'shop.khach.vn' and str(c.get('idSite')) == '5' and c.get('challenge_len') == 48),

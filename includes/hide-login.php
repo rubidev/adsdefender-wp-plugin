@@ -67,8 +67,9 @@ add_filter('xmlrpc_enabled', function ($enabled) {
 
 add_action('setup_theme', function () {
     if (!adsdefender_xmlrpc_disabled()) return;
-    $path = adsdefender_hl_get_request_path();
-    if ($path === 'xmlrpc.php') {
+    // Xét FILE đang chạy, không chỉ URL: "/xmlrpc.php/x", "/./xmlrpc.php" vẫn chạy xmlrpc.php
+    if ((defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) || adsdefender_request_script() === 'xmlrpc.php'
+        || adsdefender_hl_get_request_path() === 'xmlrpc.php') {
         status_header(403);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'XML-RPC disabled.';
@@ -80,8 +81,7 @@ add_action('setup_theme', function () {
 
 function adsdefender_hl_get_request_path(): string
 {
-    $uri  = $_SERVER['REQUEST_URI'] ?? '/';
-    $path = ltrim(parse_url($uri, PHP_URL_PATH) ?? '/', '/');
+    $path = ltrim(adsdefender_request_path(), '/');
     // Bỏ home path prefix nếu WP không ở root (subdir install)
     $home_path = ltrim(parse_url(home_url(), PHP_URL_PATH) ?? '/', '/');
     if ($home_path && strpos($path, $home_path) === 0) {

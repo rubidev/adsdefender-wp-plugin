@@ -252,9 +252,11 @@ function adsdefender_lt_tracking(string $url, string $referer): array
 function adsdefender_is_login_bot_request(): bool
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return false;
-    $path = strtolower((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH));
-    if (str_ends_with($path, '/xmlrpc.php')) return true;
-    return str_ends_with($path, '/wp-login.php') && adsdefender_is_login_bot_request_wplogin();
+    $path   = strtolower(adsdefender_request_path());
+    $script = adsdefender_request_script();
+    if ($script === 'xmlrpc.php' || str_ends_with($path, '/xmlrpc.php')) return true;
+    return ($script === 'wp-login.php' || str_ends_with($path, '/wp-login.php'))
+        && adsdefender_is_login_bot_request_wplogin();
 }
 
 /** Phần form đăng nhập (không xét đường dẫn — trang login có thể bị đổi slug bởi Hide Login) */
@@ -309,7 +311,7 @@ function adsdefender_lt_kind(string $ip, string $ua, int $status): array
     if (($why = adsdefender_ua_bot_reason($ua)) !== '') return ['bot', $why];
 
     // File chỉ bot đọc — người xem trang không bao giờ mở robots.txt, ads.txt, sitemap
-    $path = strtolower((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
+    $path = strtolower(adsdefender_request_path());
     if (preg_match('#/(robots\.txt|ads\.txt|app-ads\.txt|security\.txt|humans\.txt)$|/[^/]*sitemap[^/]*\.xml$|/\.well-known/#', $path, $m)) {
         return ['bot', ltrim($m[0], '/')];
     }
@@ -356,7 +358,7 @@ function adsdefender_lt_should_log(): bool
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if ($method === 'OPTIONS') return false;
 
-    $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    $path = adsdefender_request_path();
     if (preg_match('#\.(css|js|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|mp4|webm|mp3|pdf|zip)$#i', $path)) return false;
     if (str_contains($path, '/wp-content/') || str_contains($path, '/wp-includes/') || $path === '/favicon.ico') return false;
     if (str_contains($path, 'wp-cron.php')) return false;

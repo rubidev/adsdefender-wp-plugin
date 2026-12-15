@@ -311,10 +311,11 @@ function adsdefender_geo_site_exempt(): bool
     if (defined('WP_CLI') && WP_CLI) return true;
     if (defined('DOING_CRON') && DOING_CRON) return true;
     if (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) return true;
-    $path = strtolower((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
+    $path = strtolower(adsdefender_request_path());
     $rest = '/' . trim((string) (function_exists('rest_get_url_prefix') ? rest_get_url_prefix() : 'wp-json'), '/') . '/';
     if (str_contains($path, $rest) || isset($_GET['rest_route']) || str_contains($path, '/wc-api/') || isset($_GET['wc-api'])) return true;
     if (str_ends_with($path, '/xmlrpc.php') || str_ends_with($path, '/wp-cron.php')) return true;
+    if (in_array(adsdefender_request_script(), ['xmlrpc.php', 'wp-cron.php'], true)) return true;
     return false;
 }
 
