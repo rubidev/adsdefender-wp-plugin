@@ -142,6 +142,7 @@ function adsdefender_geo_get(array $ips): array
                 'data'       => substr((string) wp_json_encode($d, JSON_UNESCAPED_UNICODE), 0, 500),
                 'fetched_at' => current_time('mysql'),
             ]);
+            if (function_exists('adsdefender_lt_dc_relabel')) adsdefender_lt_dc_relabel($ip, $d);
         }
         // Dọn cache hết hạn thỉnh thoảng
         if (mt_rand(1, 50) === 1) {

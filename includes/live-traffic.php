@@ -21,7 +21,7 @@
 if (!defined('ABSPATH')) exit;
 
 define('ADSDEFENDER_TRAFFIC_TABLE', 'adsdefender_traffic');
-define('ADSDEFENDER_LT_DB_VER', 6);   // 2: campaign / keyword / track / via — 3: click_hash / click_flag — 4: conv* — 5: fraud
+define('ADSDEFENDER_LT_DB_VER', 7);   // 2: campaign / keyword / track / via — 3: click_hash / click_flag — 4: conv* — 5: fraud
 
 function adsdefender_lt_opts(): array
 {
@@ -83,6 +83,8 @@ function adsdefender_lt_create_table(): void
         KEY campaign (campaign),
         KEY click_hash (click_hash)
     ) {$charset};");
+    // 7: lượt tải trước thành loại riêng 'prefetch' (trước là 'human' + ghi chú prefetch…)
+    $wpdb->query("UPDATE `{$table}` SET kind = 'prefetch' WHERE kind = 'human' AND note LIKE 'prefetch%'");
     update_option('adsdefender_lt_db', ADSDEFENDER_LT_DB_VER, false);
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $lock));
 }
@@ -270,7 +272,7 @@ function adsdefender_is_login_bot_request_wplogin(): bool
 }
 
 /** Loại khách: blocked / good_bot / bot / human */
-function adsdefender_lt_kind(string $ip, string $ua, int $status): array
+function adsdefender_lt_kind(string $ip, string $ua, int $status, ?string $path = null): array
 {
     if (!empty($GLOBALS['adsdefender_block_reason'])) return ['blocked', (string) $GLOBALS['adsdefender_block_reason']];
 
@@ -279,12 +281,14 @@ function adsdefender_lt_kind(string $ip, string $ua, int $status): array
     if (adsdefender_is_login_bot_request()) return ['bot', 'login-bot'];
 
     // Trình duyệt TẢI TRƯỚC trang (WordPress 6.8 speculative loading khi rê chuột vào link,
-    // Chrome tải trước kết quả Google qua proxy ẩn IP). Vẫn là khách thật nhưng có thể không
-    // mở trang; qua proxy thì IP là của Google ("anonymous-client-ip") → ghi chú riêng để bộ
-    // phát hiện click ảo bỏ qua (không khoá nhầm IP proxy Google mà nhiều người dùng chung).
+    // Chrome tải trước kết quả Google qua proxy ẩn IP). Chưa phải lượt xem: khách có thể không mở
+    // trang → loại riêng 'prefetch', không tính vào khách / nguồn / chiến dịch. Khi khách mở trang
+    // đã tải trước, trình duyệt báo về (adsdefender_lt_view) và lượt xem được ghi với IP thật.
+    // Qua proxy thì IP là của Google ("anonymous-client-ip"), nhiều người dùng chung → bộ phát
+    // hiện click ảo bỏ qua.
     $purpose = strtolower((string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? ($_SERVER['HTTP_PURPOSE'] ?? '')));
     if (str_contains($purpose, 'prefetch') && adsdefender_ua_bot_reason($ua) === '') {
-        return ['human', str_contains($purpose, 'anonymous-client-ip') ? 'prefetch-proxy' : 'prefetch'];
+        return ['prefetch', str_contains($purpose, 'anonymous-client-ip') ? 'prefetch-proxy' : 'prefetch'];
     }
 
     // Chính server tự gọi vào site (cron, plugin cache tải trước trang, Site Health…)
@@ -309,13 +313,134 @@ function adsdefender_lt_kind(string $ip, string $ua, int $status): array
         }
     }
     if (($why = adsdefender_ua_bot_reason($ua)) !== '') return ['bot', $why];
+    if (($why = adsdefender_lt_old_ua($ua)) !== '') return ['bot', $why];
 
     // File chỉ bot đọc — người xem trang không bao giờ mở robots.txt, ads.txt, sitemap
-    $path = strtolower(adsdefender_request_path());
+    $path = strtolower($path ?? adsdefender_request_path());
     if (preg_match('#/(robots\.txt|ads\.txt|app-ads\.txt|security\.txt|humans\.txt)$|/[^/]*sitemap[^/]*\.xml$|/\.well-known/#', $path, $m)) {
         return ['bot', ltrim($m[0], '/')];
     }
+    // Dò file (shell .php, .env, .git, backup…) — chỉ khi 404, trang có thật không bao giờ bị tính
+    if ($status === 404 && adsdefender_is_probe_path($path)) return ['bot', 'probe'];
+    // RSS / feed: trình đọc tin lấy bài, không phải người xem trang
+    if (preg_match('#/(feed|rss2?|rdf|atom)/?$#', $path)) return ['bot', 'feed'];
+    // IP trung tâm dữ liệu / cloud (theo cache vị trí IP — không tra mạng lúc khách vào)
+    if (($dc = adsdefender_lt_dc_note($ip)) !== '') return ['bot', $dc];
     return ['human', ''];
+}
+
+/**
+ * Trình duyệt quá cũ: Chrome < 90 (2021), Firefox < 80 (2020). Điện thoại / máy tính còn dùng
+ * đều đã tự cập nhật (WebView Android cập nhật qua Play kể cả máy Android 5–6); bot giả UA hay
+ * chép chuỗi cũ (Chrome/48, Firefox/48, Chrome/19…). Không xét Safari: iPhone cũ không lên được
+ * iOS mới vẫn đang được dùng thật.
+ */
+function adsdefender_lt_old_ua(string $ua): string
+{
+    if (preg_match('#\b(?:Chrome|CriOS)/(\d+)\.#', $ua, $m) && (int) $m[1] < 90) return 'old-ua';
+    if (preg_match('#\bFirefox/(\d+)\.#', $ua, $m) && (int) $m[1] < 80) return 'old-ua';
+    return '';
+}
+
+/**
+ * Nhãn datacenter từ dữ liệu vị trí IP (cờ hosting) → 'dc:AS…', người thật → ''.
+ * Bỏ qua VPN miễn phí người thật hay dùng: Cloudflare WARP (1.1.1.1), iCloud Private Relay
+ * (Cloudflare / Fastly / Akamai).
+ */
+function adsdefender_lt_dc_from_geo($d): string
+{
+    if (!is_array($d) || empty($d['hosting'])) return '';
+    $asn = preg_match('/^AS(\d+)/i', (string) ($d['as'] ?? ''), $m) ? (int) $m[1] : 0;
+    if (in_array($asn, [13335, 209242, 54113, 20940, 16625, 36183], true)) return '';
+    return 'dc' . ($asn ? ':AS' . $asn : '');
+}
+
+/** Nhãn datacenter của IP theo cache vị trí IP (1 truy vấn theo khoá chính) */
+function adsdefender_lt_dc_note(string $ip): string
+{
+    if ($ip === '' || !defined('ADSDEFENDER_GEO_TABLE') || !function_exists('adsdefender_geo_enabled') || !adsdefender_geo_enabled()) return '';
+    global $wpdb;
+    $suppress = $wpdb->suppress_errors(true);
+    $data = $wpdb->get_var($wpdb->prepare(
+        "SELECT data FROM `{$wpdb->prefix}" . ADSDEFENDER_GEO_TABLE . "` WHERE ip = %s AND fetched_at > NOW() - INTERVAL %d DAY",
+        $ip, ADSDEFENDER_GEO_TTL_DAYS));
+    $wpdb->suppress_errors($suppress);
+    return is_string($data) ? adsdefender_lt_dc_from_geo(json_decode($data, true)) : '';
+}
+
+/** Vừa tra được vị trí IP (trang quản trị / cron) → các lượt "người thật" của IP datacenter thành bot */
+function adsdefender_lt_dc_relabel(string $ip, $d): void
+{
+    $note = adsdefender_lt_dc_from_geo($d);
+    if ($note === '') return;
+    global $wpdb;
+    $suppress = $wpdb->suppress_errors(true);
+    $wpdb->query($wpdb->prepare(
+        "UPDATE `{$wpdb->prefix}" . ADSDEFENDER_TRAFFIC_TABLE . "` SET kind = 'bot', note = %s WHERE ip = %s AND kind = 'human' AND via < 2", $note, $ip));
+    $wpdb->suppress_errors($suppress);
+}
+
+/** IP "người thật" mới (35 phút qua) chưa có vị trí IP — cron tra dần để nhận ra IP datacenter */
+function adsdefender_lt_dc_pending_ips(int $limit = 15): array
+{
+    if (!defined('ADSDEFENDER_GEO_TABLE')) return [];
+    global $wpdb;
+    $t = $wpdb->prefix . ADSDEFENDER_TRAFFIC_TABLE;
+    $g = $wpdb->prefix . ADSDEFENDER_GEO_TABLE;
+    $suppress = $wpdb->suppress_errors(true);
+    if ($wpdb->get_var("SHOW TABLES LIKE '{$g}'") !== $g && function_exists('adsdefender_geo_create_table')) adsdefender_geo_create_table();
+    $ips = $wpdb->get_col($wpdb->prepare(
+        "SELECT DISTINCT l.ip FROM `{$t}` l LEFT JOIN `{$g}` g ON g.ip = l.ip
+         WHERE l.created_at >= %s AND l.kind = 'human' AND l.via < 2 AND l.ip <> '' AND g.ip IS NULL LIMIT %d",
+        date('Y-m-d H:i:s', current_time('timestamp') - 35 * MINUTE_IN_SECONDS), $limit));
+    $wpdb->suppress_errors($suppress);
+    return array_values(array_filter((array) $ips, fn($ip) => adsdefender_geo_public_ip((string) $ip)));
+}
+
+// Mỗi 30 phút tra tối đa 15 IP mới (≈ 720 / ngày, trong hạn mức miễn phí của nguồn tra vị trí IP)
+add_action(ADSDEFENDER_CRON_HOOK, function () {
+    if (!adsdefender_lt_opts()['enabled'] || !function_exists('adsdefender_geo_get') || !adsdefender_geo_enabled()) return;
+    if ($ips = adsdefender_lt_dc_pending_ips()) adsdefender_geo_get($ips);
+}, 30);
+
+/**
+ * Hành vi của IP trong 10 phút qua — bot giả trình duyệt hoàn hảo vẫn lộ qua cách truy cập:
+ *   probe-ip — IP vừa dò file (shell / .env…) → mọi lượt sau cũng là bot
+ *   fast     — ≥ 10 trang / phút cùng IP VÀ cùng trình duyệt (nhiều người chung IP nhà mạng có
+ *              trình duyệt khác nhau nên không bị gộp)
+ *   multi-ua — một IP dùng ≥ 5 trình duyệt khác nhau trong 10 phút (bot đổi UA mỗi request)
+ *   scan-404 — ≥ 5 lỗi 404 trong 10 phút cùng IP và trình duyệt (dò thư mục chậm: /wordpress, /old…)
+ *   feed-ip  — cùng IP và trình duyệt vừa đọc RSS / feed (trình đọc tin, không phải người xem)
+ * Trả về ghi chú, hoặc '' nếu bình thường.
+ */
+function adsdefender_lt_behavior(string $ip, string $ua, string $table, int $status = 200): string
+{
+    if ($ip === '') return '';
+    global $wpdb;
+    $now = current_time('timestamp');
+    $r = $wpdb->get_row($wpdb->prepare(
+        "SELECT SUM(user_agent = %s AND created_at >= %s) AS fast, COUNT(DISTINCT user_agent) AS uas,
+                SUM(note IN ('probe','probe-ip')) AS probe, SUM(user_agent = %s AND status = 404) AS e404,
+                SUM(user_agent = %s AND note IN ('feed','feed-ip')) AS feed
+         FROM `{$table}` WHERE ip = %s AND created_at >= %s AND via < 2 AND kind IN ('human','bot')",
+        $ua, date('Y-m-d H:i:s', $now - 60), $ua, $ua, $ip, date('Y-m-d H:i:s', $now - 10 * MINUTE_IN_SECONDS)), ARRAY_A);
+    if (!$r) return '';
+    if ((int) $r['probe'] > 0) return 'probe-ip';
+    if ((int) $r['feed'] > 0) return 'feed-ip';
+    if ((int) $r['fast'] + 1 >= 10) return 'fast';
+    if ((int) $r['e404'] + ($status === 404 ? 1 : 0) >= 5) return 'scan-404';
+    if ((int) $r['uas'] >= 5) return 'multi-ua';
+    return '';
+}
+
+/** Gắn lại nhãn bot cho các lượt "người thật" trước đó (10 phút) của IP vừa lộ là bot */
+function adsdefender_lt_relabel(string $ip, string $note, string $table, string $ua = ''): void
+{
+    global $wpdb;
+    $sql  = "UPDATE `{$table}` SET kind = 'bot', note = %s WHERE ip = %s AND kind = 'human' AND via < 2 AND created_at >= %s";
+    $args = [$note, $ip, date('Y-m-d H:i:s', current_time('timestamp') - 10 * MINUTE_IN_SECONDS)];
+    if ($ua !== '') { $sql .= ' AND user_agent = %s'; $args[] = $ua; }
+    $wpdb->query($wpdb->prepare($sql, ...$args));
 }
 
 /**
@@ -414,25 +539,45 @@ function adsdefender_lt_check_click(string $url, string $referer, string $ip, st
 
 add_action('shutdown', function () {
     if (!adsdefender_lt_should_log()) return;
+    $scheme = is_ssl() ? 'https' : 'http';
+    adsdefender_lt_log_hit($scheme . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/'),
+        substr((string) ($_SERVER['HTTP_REFERER'] ?? ''), 0, 500),
+        substr((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), 0, 8), (int) (http_response_code() ?: 200));
+    if (mt_rand(1, 100) === 1) adsdefender_lt_prune();
+}, 1);
+
+/**
+ * Ghi một lượt truy cập. $opened: lượt xem trang đã được TẢI TRƯỚC, do trình duyệt báo về
+ * (adsdefender_lt_view) — URL / referer lấy từ trình duyệt, IP / UA là của khách thật.
+ */
+function adsdefender_lt_log_hit(string $url, string $referer, string $method, int $status, string $opened = ''): void
+{
     global $wpdb;
     $table = $wpdb->prefix . ADSDEFENDER_TRAFFIC_TABLE;
 
     $ip      = adsdefender_get_real_ip();
     $ua      = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300);
-    $status  = (int) (http_response_code() ?: 200);
-    $scheme  = is_ssl() ? 'https' : 'http';
-    $url     = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/');
-    $referer = substr((string) ($_SERVER['HTTP_REFERER'] ?? ''), 0, 500);
-    [$kind, $note] = adsdefender_lt_kind($ip, $ua, $status);
+    [$kind, $note] = adsdefender_lt_kind($ip, $ua, $status, (string) parse_url($url, PHP_URL_PATH));
     if ($kind !== 'blocked' && function_exists('adsdefender_ti_lookup') && ($ti = adsdefender_ti_lookup($ip))) {
         $note = 'ti:' . $ti['source'];
     }
+    if ($opened !== '' && $kind === 'human' && $note === '') $note = $opened;
     $source = adsdefender_lt_source($url, $referer);
     $trk    = adsdefender_lt_tracking($url, $referer);
     $via    = 0;
     $chash  = $cflag = '';
 
     $suppress = $wpdb->suppress_errors(true);     // bảng chưa tạo → im lặng, không làm hỏng trang
+
+    // Hành vi của IP: khách "người thật" theo UA nhưng truy cập như bot → bot, kèm các lượt trước
+    if ($kind === 'human' && ($why = adsdefender_lt_behavior($ip, $ua, $table, $status)) !== '') {
+        $kind = 'bot'; $note = $why;
+        adsdefender_lt_relabel($ip, $why, $table, in_array($why, ['fast', 'scan-404', 'feed-ip'], true) ? $ua : '');
+    } elseif ($kind === 'bot' && $note === 'probe') {
+        adsdefender_lt_relabel($ip, 'probe-ip', $table);
+    } elseif ($kind === 'bot' && $note === 'feed') {
+        adsdefender_lt_relabel($ip, 'feed-ip', $table, $ua);
+    }
 
     // Chống ngập: 1 IP bắn hàng nghìn request (bot quét, đang bị chặn) → chỉ ghi tối đa 30 dòng /
     // 10 phút (người thật 120). Không thì 1 con bot đẩy hết lịch sử khách thật ra khỏi giới hạn số
@@ -460,7 +605,7 @@ add_action('shutdown', function () {
     $wpdb->insert($table, [
         'created_at' => current_time('mysql'),
         'ip'         => $ip,
-        'method'     => substr((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), 0, 8),
+        'method'     => substr($method, 0, 8),
         'url'        => substr($url, 0, 500),
         'status'     => $status,
         'kind'       => $kind,
@@ -483,9 +628,37 @@ add_action('shutdown', function () {
         adsdefender_cf_detect($row_id, $ip, $kind, $cflag, $note, $trk);
     }
     $wpdb->suppress_errors($suppress);
+}
 
-    if (mt_rand(1, 100) === 1) adsdefender_lt_prune();
-}, 1);
+/**
+ * Trình duyệt báo khách đã MỞ trang được tải trước (Chrome qua proxy Google / speculative loading).
+ * Chỉ nhận khi đúng URL đó vừa được tải trước trong 30 phút (không cho bơm lượt xem giả) và IP
+ * chưa có lượt xem URL đó; ghi như một lượt xem thường với IP / UA thật của khách.
+ */
+add_action('wp_ajax_nopriv_adsdefender_lt_view', 'adsdefender_lt_view_ajax');
+add_action('wp_ajax_adsdefender_lt_view', 'adsdefender_lt_view_ajax');
+function adsdefender_lt_view_ajax(): void
+{
+    $o = adsdefender_lt_opts();
+    if (!$o['enabled'] || ($o['skip_admins'] && is_user_logged_in() && current_user_can('edit_posts'))) wp_send_json_success();
+    $page = (string) preg_replace('/#.*$/s', '', esc_url_raw(wp_unslash((string) ($_POST['page'] ?? ''))));
+    $ref  = substr(esc_url_raw(wp_unslash((string) ($_POST['ref'] ?? ''))), 0, 500);
+    $ip   = adsdefender_get_real_ip();
+    if ($page === '' || $ip === '' || strcasecmp((string) parse_url($page, PHP_URL_HOST), (string) parse_url(home_url('/'), PHP_URL_HOST)) !== 0) {
+        wp_send_json_success();
+    }
+    global $wpdb;
+    $table = $wpdb->prefix . ADSDEFENDER_TRAFFIC_TABLE;
+    $since = date('Y-m-d H:i:s', current_time('timestamp') - 30 * MINUTE_IN_SECONDS);
+    $suppress = $wpdb->suppress_errors(true);
+    $pre = (int) $wpdb->get_var($wpdb->prepare(
+        "SELECT COUNT(*) FROM `{$table}` WHERE kind = 'prefetch' AND url = %s AND created_at >= %s", $page, $since));
+    $dup = (int) $wpdb->get_var($wpdb->prepare(
+        "SELECT COUNT(*) FROM `{$table}` WHERE ip = %s AND url = %s AND kind <> 'prefetch' AND via < 2 AND created_at >= %s", $ip, $page, $since));
+    $wpdb->suppress_errors($suppress);
+    if ($pre && !$dup) adsdefender_lt_log_hit($page, $ref, 'GET', 200, 'opened');
+    wp_send_json_success();
+}
 
 // ─── Phát hiện click ảo tại chỗ ───────────────────────────────────────────────
 
@@ -553,7 +726,8 @@ function adsdefender_cf_detect(int $row_id, string $ip, string $kind, string $cf
     // Tải trước (chưa chắc khách mở trang); qua proxy thì IP là của Google, nhiều người dùng chung
     if (str_starts_with($note, 'prefetch')) return '';
 
-    if ($c['bot'] && $kind === 'bot') {
+    // multi-ua chỉ là dấu hiệu (nhiều người chung IP nhà mạng) → ghi nhãn, không đủ chắc để khoá
+    if ($c['bot'] && $kind === 'bot' && $note !== 'multi-ua') {
         $reason = 'bot'; $detail = $note;
     } elseif ($c['ti'] && str_starts_with($note, 'ti:')) {
         $reason = 'threat'; $detail = substr($note, 3);
@@ -794,6 +968,8 @@ add_action('wp_footer', function () {
 (function(){var u='<?php echo $u; ?>',d={},T=[[/^tel:/i,'phone'],[/zalo\.me|zaloapp\.com|^zalo:/i,'zalo'],[/\/\/(www\.)?m\.me\/|messenger\.com/i,'messenger'],[/wa\.me|whatsapp\.com|^whatsapp:/i,'whatsapp'],[/\/\/t\.me\/|^tg:/i,'telegram'],[/^mailto:/i,'email']];
 function s(t,l,v){try{var k=t+'|'+l,n=Date.now();if(d[k]&&n-d[k]<5000)return;d[k]=n;var f=new FormData();f.append('action','adsdefender_lt_conv');f.append('type',t);f.append('label',String(l||'').slice(0,150));f.append('page',location.href);if(v)f.append('value',v);if(navigator.sendBeacon)navigator.sendBeacon(u,f);else fetch(u,{method:'POST',body:f,keepalive:true,credentials:'same-origin'});}catch(e){}}
 window.adsLtConv=s;
+try{var V=function(){var f=new FormData();f.append('action','adsdefender_lt_view');f.append('page',location.href);f.append('ref',document.referrer||'');if(navigator.sendBeacon)navigator.sendBeacon(u,f);else fetch(u,{method:'POST',body:f,keepalive:true,credentials:'same-origin'});};
+if(document.prerendering)document.addEventListener('prerenderingchange',V,{once:true});else{var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(n&&(n.deliveryType==='navigational-prefetch'||n.activationStart>0))V();}}catch(e){}
 document.addEventListener('click',function(e){try{var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'';for(var i=0;i<T.length;i++)if(T[i][0].test(h)){s(T[i][1],h.replace(/^(tel:|mailto:)/i,'').split('?')[0]);return;}}catch(x){}},{capture:true,passive:true});})();
 </script>
 <?php
@@ -851,7 +1027,7 @@ function adsdefender_lt_query(array $f, int $after_id = 0, int $limit = 100): ar
     if (!empty($f['before_id']))  { $where[] = 'id < %d';      $args[] = (int) $f['before_id']; }
     if (!empty($f['since']))      { $where[] = 'created_at >= %s'; $args[] = $f['since']; }
     // Tab: khách truy cập (người thật) / bot & bị chặn — kết hợp được với bộ lọc loại khách bên dưới
-    if (($f['scope'] ?? '') === 'people')   { $where[] = "kind NOT IN ('bot','good_bot','blocked')"; }
+    if (($f['scope'] ?? '') === 'people')   { $where[] = "kind NOT IN ('bot','good_bot','blocked','prefetch')"; }
     elseif (($f['scope'] ?? '') === 'bots') { $where[] = "kind IN ('bot','good_bot','blocked')"; }
     if (!empty($f['kind']))       {
         if ($f['kind'] === 'bots') { $where[] = "kind IN ('bot','good_bot')"; }
@@ -893,11 +1069,12 @@ function adsdefender_lt_stats(): array
     $now   = current_time('timestamp');
     $suppress = $wpdb->suppress_errors(true);
     $r = $wpdb->get_row($wpdb->prepare(
-        "SELECT SUM(via < 2) AS hits, COUNT(DISTINCT ip) AS ips,
+        "SELECT SUM(via < 2 AND kind <> 'prefetch') AS hits, COUNT(DISTINCT CASE WHEN kind <> 'prefetch' THEN ip END) AS ips,
                 SUM(via < 2 AND kind IN ('bot','good_bot')) AS bots, SUM(via < 2 AND kind = 'blocked') AS blocked,
-                SUM(via = 0 AND source IN ('google_ads','meta_ads','tiktok_ads','ads')) AS ads,
-                SUM(via = 0 AND source = 'google_ads') AS g_ads, SUM(via = 0 AND source = 'google_organic') AS g_org,
-                SUM(via = 0 AND source = 'google_ads' AND click_flag <> '') AS g_fake,
+                SUM(via = 0 AND kind <> 'prefetch' AND source IN ('google_ads','meta_ads','tiktok_ads','ads')) AS ads,
+                SUM(via = 0 AND kind <> 'prefetch' AND source = 'google_ads') AS g_ads,
+                SUM(via = 0 AND kind <> 'prefetch' AND source = 'google_organic') AS g_org,
+                SUM(via = 0 AND kind <> 'prefetch' AND source = 'google_ads' AND click_flag <> '') AS g_fake,
                 SUM(via = 2) AS conv, SUM(via = 2 AND source = 'google_ads') AS conv_g,
                 SUM(fraud <> '') AS cf, COUNT(DISTINCT CASE WHEN fraud <> '' THEN ip END) AS cf_ips
          FROM `{$table}` WHERE created_at >= %s", date('Y-m-d H:i:s', $now - HOUR_IN_SECONDS)), ARRAY_A);
@@ -938,10 +1115,10 @@ function adsdefender_lt_top(int $hours, string $by = 'keyword'): array
                 SUM(kind IN ('bot','good_bot')) AS bots, SUM(kind = 'blocked') AS blocked,
                 SUM(kind NOT IN ('bot','good_bot','blocked') AND (click_flag <> '' OR fraud <> '')) AS fake,
                 MAX(created_at) AS last_at
-         FROM `{$table}` WHERE created_at >= %s AND via = 0 AND {$cond}
+         FROM `{$table}` WHERE created_at >= %s AND via = 0 AND kind <> 'prefetch' AND {$cond}
          GROUP BY {$group} ORDER BY clicks DESC LIMIT 20", $since), ARRAY_A);
     $deep = $wpdb->get_results($wpdb->prepare(
-        "SELECT {$group}, COUNT(*) AS pv FROM `{$table}` WHERE created_at >= %s AND via = 1 AND {$cond} GROUP BY {$group}", $since), ARRAY_A);
+        "SELECT {$group}, COUNT(*) AS pv FROM `{$table}` WHERE created_at >= %s AND via = 1 AND kind <> 'prefetch' AND {$cond} GROUP BY {$group}", $since), ARRAY_A);
     $convs = $wpdb->get_results($wpdb->prepare(
         "SELECT {$group}, COUNT(*) AS conv, SUM(conv_value) AS val FROM `{$table}`
          WHERE created_at >= %s AND via = 2 AND kind NOT IN ('bot','good_bot','blocked') AND {$cond} GROUP BY {$group}", $since), ARRAY_A);
@@ -1131,7 +1308,7 @@ add_action('admin_post_adsdefender_lt_export', function () {
     $hours = max(1, min(720, (int) ($_GET['hours'] ?? 24)));
     $f     = adsdefender_lt_request_filters($_GET);
     $f['since'] = date('Y-m-d H:i:s', current_time('timestamp') - $hours * HOUR_IN_SECONDS);
-    $kinds = ['human' => 'Người thật', 'good_bot' => 'Bot thật', 'bot' => 'Bot', 'blocked' => 'Bị chặn'];
+    $kinds = ['human' => 'Người thật', 'good_bot' => 'Bot thật', 'bot' => 'Bot', 'blocked' => 'Bị chặn', 'prefetch' => 'Tải trước'];
     $srcs  = ['google_ads' => 'Google Ads', 'google_organic' => 'Google tự nhiên', 'meta_ads' => 'Meta Ads', 'tiktok_ads' => 'TikTok Ads',
               'ads' => 'Quảng cáo khác', 'organic' => 'Tìm kiếm khác', 'social' => 'Mạng xã hội', 'referral' => 'Website khác',
               'direct' => 'Trực tiếp', 'internal' => 'Nội bộ'];

@@ -6,7 +6,7 @@
  * Plugin Name:  CanhClick
  * Plugin URI:   https://saigon.pro/canhclick/
  * Description:  Chặn click ảo, chặn bot, lọc spam, bảo vệ website và ngân sách Google Ads.
- * Version:      1.3.1
+ * Version:      1.3.2
  * Author:       saigon.pro
  * Author URI:   https://saigon.pro
  * Copyright:    (c) 2026 saigon.pro
@@ -128,7 +128,7 @@ if (defined('ADSDEFENDER_DIR')) {
 }
 
 define('ADSDEFENDER_MAIN_FILE',  __FILE__);
-define('ADSDEFENDER_VERSION',    '1.3.1');
+define('ADSDEFENDER_VERSION',    '1.3.2');
 define('ADSDEFENDER_IS_BRIDGE',  false);
 define('ADSDEFENDER_UPDATE_URL', 'https://raw.githubusercontent.com/rubidev/adsdefender-wp-plugin/main/canhclick-update.json');
 

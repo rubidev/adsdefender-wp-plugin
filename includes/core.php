@@ -55,6 +55,20 @@ function adsdefender_csv_safe($value): string
     return $value;
 }
 
+/**
+ * Đường dẫn chỉ máy dò quét mới mở: shell / file PHP lạ, file cấu hình, backup, thư mục ẩn
+ * (.env, .git…), file tĩnh trong wp-admin. Chỉ dùng khi trang trả 404 — người thật không bao giờ
+ * mở các file này, còn trang có thật (200) thì không bao giờ bị coi là dò quét.
+ */
+function adsdefender_is_probe_path(string $path): bool
+{
+    $p = strtolower($path);
+    if (preg_match('#/(index|wp-login|xmlrpc|wp-cron|wp-comments-post|wp-signup|wp-activate|wp-trackback)\.php$#', $p)) return false;
+    return (bool) preg_match('#\.(php\d?|phtml|phar|asp|aspx|jsp|cgi|env|ini|sql|bak|old|orig|save|swp|log|ya?ml|tar|tgz|gz|rar|7z)/?$'
+        . '|/\.(env|git|svn|hg|aws|ssh|vscode|idea|ds_store|htpasswd)'
+        . '|/(wp-config|phpinfo|phpmyadmin|adminer)|/cgi-bin/|^/wp-admin/(css|js|images|includes)/#', $p);
+}
+
 function adsdefender_request_script(): string
 {
     $f = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
