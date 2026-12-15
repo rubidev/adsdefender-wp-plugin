@@ -848,6 +848,8 @@ function adsdefender_lt_query(array $f, int $after_id = 0, int $limit = 100): ar
     $table = $wpdb->prefix . ADSDEFENDER_TRAFFIC_TABLE;
     $where = ['1=1']; $args = [];
     if ($after_id > 0)            { $where[] = 'id > %d';      $args[] = $after_id; }
+    if (!empty($f['before_id']))  { $where[] = 'id < %d';      $args[] = (int) $f['before_id']; }
+    if (!empty($f['since']))      { $where[] = 'created_at >= %s'; $args[] = $f['since']; }
     // Tab: khách truy cập (người thật) / bot & bị chặn — kết hợp được với bộ lọc loại khách bên dưới
     if (($f['scope'] ?? '') === 'people')   { $where[] = "kind NOT IN ('bot','good_bot','blocked')"; }
     elseif (($f['scope'] ?? '') === 'bots') { $where[] = "kind IN ('bot','good_bot','blocked')"; }
@@ -1088,21 +1090,27 @@ function adsdefender_lt_group(array $raw, int $max = 100): array
     return $out;
 }
 
+/** Bộ lọc màn hình Live Traffic từ request ($_POST của AJAX, $_GET của nút xuất CSV). */
+function adsdefender_lt_request_filters(array $in): array
+{
+    return [
+        'kind'   => sanitize_key($in['kind'] ?? ''),
+        'scope'  => in_array($in['scope'] ?? '', ['people', 'bots'], true) ? $in['scope'] : '',
+        'source' => sanitize_key($in['source'] ?? ''),
+        'ip'     => filter_var(trim((string) ($in['ip'] ?? '')), FILTER_VALIDATE_IP) ?: '',
+        'vid'    => preg_replace('/[^a-f0-9]/', '', strtolower((string) ($in['vid'] ?? ''))),
+        'status' => sanitize_key($in['status'] ?? ''),
+        'tracked'  => !empty($in['tracked']),
+        'campaign' => isset($in['campaign']) ? mb_substr(sanitize_text_field(wp_unslash($in['campaign'])), 0, 150) : '',
+        'keyword'  => isset($in['keyword'])  ? mb_substr(sanitize_text_field(wp_unslash($in['keyword'])), 0, 150) : '',
+        'q'        => isset($in['q']) ? mb_substr(sanitize_text_field(wp_unslash($in['q'])), 0, 100) : '',
+    ];
+}
+
 add_action('wp_ajax_adsdefender_lt_feed', function () {
     check_ajax_referer('adsdefender_lt', 'nonce');
     if (!current_user_can('manage_options')) wp_send_json_error('Không có quyền');
-    $f = [
-        'kind'   => sanitize_key($_POST['kind'] ?? ''),
-        'scope'  => in_array($_POST['scope'] ?? '', ['people', 'bots'], true) ? $_POST['scope'] : '',
-        'source' => sanitize_key($_POST['source'] ?? ''),
-        'ip'     => filter_var(trim((string) ($_POST['ip'] ?? '')), FILTER_VALIDATE_IP) ?: '',
-        'vid'    => preg_replace('/[^a-f0-9]/', '', strtolower((string) ($_POST['vid'] ?? ''))),
-        'status' => sanitize_key($_POST['status'] ?? ''),
-        'tracked'  => !empty($_POST['tracked']),
-        'campaign' => isset($_POST['campaign']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['campaign'])), 0, 150) : '',
-        'keyword'  => isset($_POST['keyword'])  ? mb_substr(sanitize_text_field(wp_unslash($_POST['keyword'])), 0, 150) : '',
-        'q'        => isset($_POST['q']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['q'])), 0, 100) : '',
-    ];
+    $f = adsdefender_lt_request_filters($_POST);
     $after = max(0, (int) ($_POST['after'] ?? 0));
     // Lần đầu / đổi bộ lọc: đọc 2000 request gần nhất rồi gộp → bot quét hàng nghìn lần
     // không đẩy hết khách thật ra khỏi màn hình. Cập nhật tiếp: trả dòng mới, trình duyệt tự gộp.
@@ -1110,6 +1118,59 @@ add_action('wp_ajax_adsdefender_lt_feed', function () {
         ? array_map('adsdefender_lt_present', adsdefender_lt_query($f, $after, 200))
         : adsdefender_lt_group(adsdefender_lt_query($f, 0, 2000), 100);
     wp_send_json_success(['rows' => $rows, 'stats' => adsdefender_lt_stats()]);
+});
+
+/**
+ * Xuất CSV Live Traffic: từng request (không gộp như màn hình), mới nhất trước, trong $hours giờ
+ * qua (mặc định 24), theo đúng bộ lọc đang chọn trên màn hình. Đọc theo lô để không tốn bộ nhớ.
+ * Có BOM UTF-8 để Excel đọc đúng tiếng Việt; mọi ô qua adsdefender_csv_safe() (chống formula injection).
+ */
+add_action('admin_post_adsdefender_lt_export', function () {
+    if (!current_user_can('manage_options')) wp_die('Không có quyền');
+    check_admin_referer('adsdefender_lt_export');
+    $hours = max(1, min(720, (int) ($_GET['hours'] ?? 24)));
+    $f     = adsdefender_lt_request_filters($_GET);
+    $f['since'] = date('Y-m-d H:i:s', current_time('timestamp') - $hours * HOUR_IN_SECONDS);
+    $kinds = ['human' => 'Người thật', 'good_bot' => 'Bot thật', 'bot' => 'Bot', 'blocked' => 'Bị chặn'];
+    $srcs  = ['google_ads' => 'Google Ads', 'google_organic' => 'Google tự nhiên', 'meta_ads' => 'Meta Ads', 'tiktok_ads' => 'TikTok Ads',
+              'ads' => 'Quảng cáo khác', 'organic' => 'Tìm kiếm khác', 'social' => 'Mạng xã hội', 'referral' => 'Website khác',
+              'direct' => 'Trực tiếp', 'internal' => 'Nội bộ'];
+    $vias  = ['Lượt vào', 'Xem tiếp', 'Chuyển đổi'];
+    $mt    = ['e' => 'Chính xác', 'p' => 'Cụm từ', 'b' => 'Rộng'];
+    $fraud = function_exists('adsdefender_cf_reasons') ? adsdefender_cf_reasons() : [];
+
+    @set_time_limit(300);
+    nocache_headers();
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="live-traffic-' . $hours . 'h-' . wp_date('Ymd-Hi') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['Thời gian', 'IP', 'Loại khách', 'Ghi chú', 'Nguồn', 'Lượt', 'Nguồn gốc (xem tiếp)', 'Chiến dịch', 'Từ khoá',
+                   'Kiểu khớp', 'Phương thức', 'URL', 'Mã', 'Referer', 'User-Agent', 'Matomo visitor ID', 'Click ảo', 'gclid đáng ngờ',
+                   'Chuyển đổi', 'Nhãn chuyển đổi', 'Giá trị', 'Tham số quảng cáo']);
+    $before = 0;
+    do {
+        if ($before) $f['before_id'] = $before;
+        $rows = adsdefender_lt_query($f, 0, 2000);
+        foreach ($rows as $r) {
+            $before = (int) $r['id'];
+            $t = $r['track'] !== '' ? json_decode($r['track'], true) : [];
+            if (!is_array($t)) $t = [];
+            $via = (int) $r['via'];
+            fputcsv($out, array_map('adsdefender_csv_safe', [
+                $r['created_at'], $r['ip'], $kinds[$r['kind']] ?? $r['kind'], $r['note'], $srcs[$r['source']] ?? $r['source'],
+                $vias[$via] ?? $via, isset($t['from']) ? ($srcs[$t['from']] ?? $t['from']) : '', $r['campaign'], $r['keyword'],
+                $mt[$t['mt'] ?? ''] ?? '', $r['method'], $r['url'], $r['status'], $r['referer'], $r['user_agent'], $r['visitor_id'],
+                $r['fraud'] !== '' ? ($fraud[$r['fraud']] ?? $r['fraud']) : '', $r['click_flag'],
+                $r['conv'] !== '' ? (adsdefender_lt_conv_types()[$r['conv']] ?? $r['conv']) : '', $r['conv_label'],
+                $via === 2 && (float) $r['conv_value'] ? $r['conv_value'] : '',
+                implode('; ', array_map(fn($p) => $p[0] . ': ' . $p[1], adsdefender_lt_track_labels($t))),
+            ]));
+        }
+        flush();
+    } while (count($rows) === 2000);
+    fclose($out);
+    exit;
 });
 
 add_action('wp_ajax_adsdefender_lt_top', function () {

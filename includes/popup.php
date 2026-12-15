@@ -4,15 +4,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-// Ngan CSV/formula injection khi mo file bang Excel/Sheets (fields bat dau bang =,+,-,@,tab,CR)
-function adsdefender_csv_safe($value): string
-{
-    $value = (string) $value;
-    if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
-        $value = "'" . $value;
-    }
-    return $value;
-}
+// adsdefender_csv_safe() ở includes/core.php (dùng chung với xuất CSV Live Traffic)
 
 function adsdefender_create_lead_table_if_needed()
 {

@@ -45,6 +45,16 @@ function adsdefender_request_path(): string
 }
 
 /** Tên file PHP đang thực sự chạy (chữ thường), vd "xmlrpc.php", "wp-login.php", "index.php" */
+// Ngan CSV/formula injection khi mo file bang Excel/Sheets (fields bat dau bang =,+,-,@,tab,CR)
+function adsdefender_csv_safe($value): string
+{
+    $value = (string) $value;
+    if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
+        $value = "'" . $value;
+    }
+    return $value;
+}
+
 function adsdefender_request_script(): string
 {
     $f = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');

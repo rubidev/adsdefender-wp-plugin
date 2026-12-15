@@ -1303,6 +1303,7 @@ function adsdefender_fraud_tab_live(): void
         <span id="lt-chips"></span>
         <button type="button" class="button" id="lt-clear">Xoá lọc</button>
         <button type="button" class="button" id="lt-pause">⏸ Tạm dừng</button>
+        <a class="button" id="lt-export" href="#" title="Tải file CSV mọi request trong 24 giờ qua (từng dòng, không gộp), theo bộ lọc đang chọn">⬇ Xuất CSV 24h</a>
         <span class="lt-live" id="lt-live"><i></i><span>Đang cập nhật</span></span>
         <span id="lt-msg" style="font-size:12px;margin-left:auto"></span>
     </div>
@@ -1350,6 +1351,12 @@ function adsdefender_fraud_tab_live(): void
                     campaign: pin.campaign, keyword: pin.keyword};
         }
         function val(id) { return document.getElementById(id).value; }
+        document.getElementById('lt-export').addEventListener('click', function (e) {
+            e.preventDefault();
+            var f = filters(), q = [];
+            Object.keys(f).forEach(function (k) { if (f[k] !== '' && f[k] != null) q.push(encodeURIComponent(k) + '=' + encodeURIComponent(f[k])); });
+            location.href = <?php echo wp_json_encode(add_query_arg(['action' => 'adsdefender_lt_export', 'hours' => 24, '_wpnonce' => wp_create_nonce('adsdefender_lt_export')], admin_url('admin-post.php'))); ?> + (q.length ? '&' + q.join('&') : '');
+        });
         function row(r, fresh) {
             var ti = r.ti ? ' <span class="lt-k blocked" title="Threat Intel">' + esc(r.ti) + '</span>' : '';
             var kindTitle = r.note ? ' title="' + esc(r.note) + '"' : '';

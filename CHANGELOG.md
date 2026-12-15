@@ -1,6 +1,12 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.1   XUAT CSV LIVE TRAFFIC
+         - Nut "Xuat CSV 24h" tren thanh loc Live Traffic: tai moi request 24 gio qua (tung
+           dong, khong gop), theo dung bo loc dang chon (tab, loai khach, nguon, IP, tu khoa...)
+         - Cot: thoi gian, IP, loai khach, nguon, chien dich, tu khoa, kieu khop, URL, ma,
+           referer, User-Agent, Matomo visitor ID, click ao, gclid dang ngo, chuyen doi, tham so QC
+         - Mo dung tieng Viet trong Excel (BOM UTF-8), chong chen cong thuc; doc theo lo
  1.3.0   SAP XEP LAI MENU QUAN TRI
          - Chong Click Fraud → "Chong click ao": Nhat ky chan · Chan thu cong · Whitelist ·
            Quy tac tu dong · Nhom site · Kiem tra. Mac dinh mo Nhat ky chan
