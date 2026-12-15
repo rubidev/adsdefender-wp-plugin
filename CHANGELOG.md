@@ -1,6 +1,19 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.2   LIVE TRAFFIC PHAN BIET BOT / KHACH CHINH XAC HON
+         - Tai truoc (Chrome qua proxy Google, WordPress speculative loading) thanh loai
+           "Tai truoc": khong tinh la khach, luot vao, nguon Google, chien dich. Khi khach
+           that mo trang, trinh duyet bao ve → ghi luot xem voi IP that
+         - Xet hanh vi theo IP (10 phut), gan lai ca cac luot truoc: >= 10 trang/phut cung
+           trinh duyet; >= 5 trinh duyet / IP; >= 5 loi 404; do file (.php la, .env, .git,
+           backup...); doc RSS / feed
+         - Trinh duyet qua cu (Chrome < 90, Firefox < 80) → bot
+         - IP trung tam du lieu / cloud (AWS, Google Cloud, Azure...) → bot, theo du lieu vi
+           tri IP; cron tra dan IP moi (toi da 15 / 30 phut). Bo qua Cloudflare WARP, iCloud
+           Private Relay
+         - Do file 3 lan / 10 phut → khoa IP (khi bat phat hien quet 404), khong cho du 20 lan
+         - Mot IP nhieu trinh duyet chi gan nhan, khong tinh click ao (IP nha mang dung chung)
  1.3.1   XUAT CSV LIVE TRAFFIC
          - Nut "Xuat CSV 24h" tren thanh loc Live Traffic: tai moi request 24 gio qua (tung
            dong, khong gop), theo dung bo loc dang chon (tab, loai khach, nguon, IP, tu khoa...)

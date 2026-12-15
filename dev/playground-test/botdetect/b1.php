@@ -1,0 +1,178 @@
+<?php // 1.3.2: phân loại khách / bot — mẫu lấy từ log thật (dienlanhcholon.com, 15/12/2026).
+// Kết quả: /out/bot.json [[tên, đạt?, chi tiết], …]
+require '/wordpress/wp-load.php';
+global $wpdb;
+$R = [];
+function ok(string $n, bool $c, $d = '') { $GLOBALS['R'][] = [$n, $c, is_string($d) ? $d : json_encode($d, JSON_UNESCAPED_UNICODE)]; }
+$o = get_option('adsdefender_settings', []);
+update_option('adsdefender_settings', array_merge(is_array($o) ? $o : [], ['lt_enabled' => 1, 'lt_skip_admins' => 0, 'detect_404' => 1, 'geo_enabled' => 1]));
+adsdefender_settings(true);
+wp_set_current_user(0);
+$t = $wpdb->prefix . ADSDEFENDER_TRAFFIC_TABLE;
+$g = $wpdb->prefix . ADSDEFENDER_GEO_TABLE;
+adsdefender_lt_create_table(); adsdefender_geo_create_table();
+$wpdb->query("TRUNCATE `$t`"); $wpdb->query("TRUNCATE `$g`");
+
+$CH = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36';
+$C131 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+function hit(string $ip, string $ua, string $path, int $st = 200, string $ref = '', string $purpose = ''): array {
+    global $wpdb, $t;
+    $_SERVER['REMOTE_ADDR'] = $ip; $_SERVER['HTTP_USER_AGENT'] = $ua; $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_SERVER['REQUEST_URI'] = $path; unset($_SERVER['HTTP_SEC_PURPOSE'], $_SERVER['HTTP_PURPOSE']);
+    if ($purpose !== '') $_SERVER['HTTP_SEC_PURPOSE'] = $purpose;
+    adsdefender_lt_log_hit(home_url($path), $ref, 'GET', $st);
+    return (array) $wpdb->get_row("SELECT * FROM `$t` ORDER BY id DESC LIMIT 1", ARRAY_A);
+}
+function kinds(string $ip): array { global $wpdb, $t; return $wpdb->get_col($wpdb->prepare("SELECT CONCAT(kind,'/',note) FROM `$t` WHERE ip=%s ORDER BY id", $ip)); }
+function cnt(string $where): int { global $wpdb, $t; return (int) $wpdb->get_var("SELECT COUNT(*) FROM `$t` WHERE $where"); }
+function view(string $ip, string $ua, string $page, string $ref) {
+    $_SERVER['REMOTE_ADDR'] = $ip; $_SERVER['HTTP_USER_AGENT'] = $ua; $_SERVER['REQUEST_URI'] = '/wp-admin/admin-ajax.php';
+    unset($_SERVER['HTTP_SEC_PURPOSE']);
+    $_POST = ['action' => 'adsdefender_lt_view', 'page' => $page, 'ref' => $ref];
+    add_filter('wp_doing_ajax', '__return_true');
+    add_filter('wp_die_ajax_handler', fn() => function () { throw new Exception('done'); });
+    ob_start(); try { adsdefender_lt_view_ajax(); } catch (Exception $e) {} ob_end_clean();
+    remove_all_filters('wp_doing_ajax'); remove_all_filters('wp_die_ajax_handler');
+}
+
+// 1. Tải trước qua proxy Google → loại riêng, không là khách, không tính Google tự nhiên
+$r = hit('162.120.184.46', $CH, '/sua-tu-lanh/', 200, 'https://www.google.com/', 'prefetch;anonymous-client-ip');
+ok('tải trước qua proxy → kind prefetch', $r['kind'] === 'prefetch' && $r['note'] === 'prefetch-proxy', $r['kind'] . '/' . $r['note']);
+$r = hit('14.186.190.73', $CH, '/sua-may-giat/', 200, home_url('/ve-sinh/'), 'prefetch');
+ok('tải trước trong site → kind prefetch', $r['kind'] === 'prefetch' && $r['note'] === 'prefetch', $r['kind'] . '/' . $r['note']);
+$ppl = adsdefender_lt_query(['scope' => 'people']);
+ok('tab Khách truy cập không có lượt tải trước', !array_filter($ppl, fn($x) => $x['kind'] === 'prefetch'), count($ppl));
+$s = adsdefender_lt_stats();
+ok('thống kê: Google tự nhiên = 0, lượt = 0 khi chỉ có tải trước', $s['g_org'] === 0 && $s['hits'] === 0, $s);
+
+// 2. Khách mở trang đã tải trước → lượt xem với IP thật
+$page = home_url('/sua-tu-lanh/');
+view('171.250.163.180', $CH, $page . '#lien-he', 'https://www.google.com/');
+$r = (array) $wpdb->get_row("SELECT * FROM `$t` WHERE ip='171.250.163.180'", ARRAY_A);
+ok('mở trang tải trước → ghi lượt người thật, nguồn Google, IP thật', ($r['kind'] ?? '') === 'human' && $r['note'] === 'opened' && $r['source'] === 'google_organic' && $r['url'] === $page, $r ? $r['kind'] . '/' . $r['note'] . '/' . $r['source'] . '/' . $r['url'] : 'none');
+view('171.250.163.180', $CH, $page, 'https://www.google.com/');
+ok('báo lặp → không ghi thêm', cnt("ip='171.250.163.180'") === 1, cnt("ip='171.250.163.180'"));
+view('171.250.163.181', $CH, home_url('/chua-tai-truoc/'), 'https://www.google.com/');
+view('171.250.163.182', $CH, 'https://evil.example/sua-tu-lanh/', '');
+ok('URL chưa được tải trước / site khác → không ghi', cnt("ip IN ('171.250.163.181','171.250.163.182')") === 0);
+$s = adsdefender_lt_stats();
+ok('thống kê: Google tự nhiên = 1 (lượt mở thật)', $s['g_org'] === 1, $s['g_org']);
+
+// 3. Crawler 35.208.86.109: 12 trang / phút cùng UA → bot "fast", kể cả các lượt trước
+for ($i = 0; $i < 12; $i++) hit('35.208.86.109', $C131, "/bai-$i/");
+$k = kinds('35.208.86.109');
+ok('crawler 12 trang/phút → cả 12 lượt là bot/fast', count(array_filter($k, fn($x) => $x === 'bot/fast')) === 12, $k);
+
+// 4. Nhiều người chung IP nhà mạng: 9 trang/phút + 4 trình duyệt → vẫn người thật
+for ($i = 0; $i < 9; $i++) hit('171.255.143.206', $CH, "/trang-$i/");
+foreach (['Chrome/150.0.0.0 Safari/537.36', 'Chrome/151.0.0.0 Safari/537.36', 'Chrome/152.0.0.0 Safari/537.36'] as $v)
+    hit('171.255.143.206', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' . $v, '/khac/');
+$k = kinds('171.255.143.206');
+ok('IP nhà mạng 9 trang/phút + 4 trình duyệt → vẫn người thật', count(array_filter($k, fn($x) => $x === 'human/')) === 12, $k);
+
+// 5. Đổi UA mỗi request (130.49.215.84) → bot multi-ua, kể cả lượt trước
+$uas = ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 13_6_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15'];
+foreach ($uas as $i => $u) hit('130.49.215.84', $u, "/p$i/");
+$k = kinds('130.49.215.84');
+ok('6 trình duyệt / IP → cả 6 lượt bot/multi-ua', count(array_filter($k, fn($x) => $x === 'bot/multi-ua')) === 6, $k);
+
+// 6. Dò file (81.19.208.86)
+hit('81.19.208.86', $C131, '/');
+$r = hit('81.19.208.86', $C131, '/Respon.php', 404);
+ok('404 /Respon.php → bot/probe', $r['kind'] . '/' . $r['note'] === 'bot/probe', $r['kind'] . '/' . $r['note']);
+$r = hit('81.19.208.86', $C131, '/gioi-thieu/');
+$k = kinds('81.19.208.86');
+ok('lượt trước & sau của IP dò file → bot/probe-ip', $k === ['bot/probe-ip', 'bot/probe', 'bot/probe-ip'], $k);
+foreach (['/.env', '/wp-config.php.bak', '/.git/config', '/wp-admin/css/colors/sunrise/%20', '/wordpress/wp-admin/install.php', '/xl9.php/'] as $p)
+    ok("dò file: $p", adsdefender_is_probe_path($p));
+foreach (['/', '/sua-tu-lanh/', '/wp-login.php', '/index.php', '/xmlrpc.php', '/lien-he/', '/blog/page/2/'] as $p)
+    ok("không phải dò file: $p", !adsdefender_is_probe_path($p));
+$r = hit('42.113.248.241', $CH, '/trang-cu-da-xoa/', 404);
+ok('404 trang thường của khách → vẫn người thật', $r['kind'] === 'human', $r['kind'] . '/' . $r['note']);
+
+// 7. RSS
+$r = hit('102.129.223.92', $C131, '/feed/');
+$r2 = hit('102.129.223.93', $C131, '/feed/atom/');
+ok('/feed/, /feed/atom/ → bot/feed', $r['note'] === 'feed' && $r2['note'] === 'feed' && $r['kind'] === 'bot', [$r['note'], $r2['note']]);
+
+// 7b. Đọc feed rồi lướt trang (102.129.223.92) → feed-ip, kể cả lượt trước cùng trình duyệt
+$SF = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15';
+hit('102.129.223.94', $SF, '/'); hit('102.129.223.94', $SF, '/feed/'); hit('102.129.223.94', $SF, '/thay-ron-tu-lanh/');
+ok('đọc feed rồi lướt trang → cả 3 lượt là bot', kinds('102.129.223.94') === ['bot/feed-ip', 'bot/feed', 'bot/feed-ip'], kinds('102.129.223.94'));
+
+// 7c. Dò thư mục chậm (125.131.2.28): 5 lỗi 404 / 10 phút → scan-404; khách thật 4 lỗi 404 → vẫn người thật
+$C96 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.45 Safari/537.36';
+hit('125.131.2.28', $C96, '/');
+foreach (['/wordpress', '/wp', '/old', '/oldsite', '/new'] as $p) hit('125.131.2.28', $C96, $p, 404);
+$k = kinds('125.131.2.28');
+ok('dò thư mục 5 lỗi 404 → cả 6 lượt bot/scan-404', count(array_filter($k, fn($x) => $x === 'bot/scan-404')) === 6, $k);
+foreach (['/x-1/', '/x-2/', '/x-3/', '/x-4/'] as $p) hit('42.114.201.174', $CH, $p, 404);
+ok('khách 4 lỗi 404 → vẫn người thật', count(array_filter(kinds('42.114.201.174'), fn($x) => $x === 'human/')) === 4, kinds('42.114.201.174'));
+
+// 8. Trình duyệt quá cũ
+$cases = ['Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/48.0.2564.116 Safari/537.36' => 'bot/old-ua',
+          'Mozilla/5.0 (Windows NT 10.0; WOW64; rv:48.0) Gecko/20100101 Firefox/48.0' => 'bot/old-ua',
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/536.5 (KHTML, like Gecko) Chrome/19.0.1084.9 Safari/536.5' => 'bot/old-ua',
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' => 'human/',
+          'Mozilla/5.0 (Linux; Android 6.0; SM-J700H) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/106.0.5249.126 Mobile Safari/537.36' => 'human/',
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1' => 'human/',
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0' => 'human/'];
+$n = 0;
+foreach ($cases as $ua => $want) { $r = hit('113.185.72.' . (++$n), $ua, '/'); ok('UA ' . substr($ua, 13, 60) . ' → ' . $want, $r['kind'] . '/' . $r['note'] === $want, $r['kind'] . '/' . $r['note']); }
+
+// 9. Datacenter (theo cache vị trí IP)
+$wpdb->insert($g, ['ip' => '35.223.110.56', 'data' => json_encode(['cc' => 'US', 'as' => 'AS396982 Google LLC', 'hosting' => 1]), 'fetched_at' => current_time('mysql')]);
+$wpdb->insert($g, ['ip' => '104.28.237.111', 'data' => json_encode(['cc' => 'VN', 'as' => 'AS13335 Cloudflare', 'hosting' => 1]), 'fetched_at' => current_time('mysql')]);
+$wpdb->insert($g, ['ip' => '14.161.22.33', 'data' => json_encode(['cc' => 'VN', 'as' => 'AS45899 VNPT']), 'fetched_at' => current_time('mysql')]);
+$r = hit('35.223.110.56', $C131, '/');
+ok('IP Google Cloud → bot/dc:AS396982', $r['kind'] . '/' . $r['note'] === 'bot/dc:AS396982', $r['kind'] . '/' . $r['note']);
+$r = hit('104.28.237.111', $CH, '/');
+ok('Cloudflare WARP (VPN người thật) → vẫn người thật', $r['kind'] === 'human', $r['kind'] . '/' . $r['note']);
+$r = hit('14.161.22.33', $CH, '/');
+ok('IP VNPT → người thật', $r['kind'] === 'human', $r['kind'] . '/' . $r['note']);
+hit('20.204.152.247', $C131, '/a/'); hit('20.204.152.247', $C131, '/b/');
+$pend = adsdefender_lt_dc_pending_ips(50);
+ok('cron: IP mới chưa tra vị trí được đưa vào hàng chờ, IP đã tra thì không', in_array('20.204.152.247', $pend, true) && !in_array('14.161.22.33', $pend, true), $pend);
+adsdefender_lt_dc_relabel('20.204.152.247', ['as' => 'AS8075 Microsoft', 'hosting' => 1]);
+ok('tra xong IP Azure → các lượt trước thành bot/dc:AS8075', kinds('20.204.152.247') === ['bot/dc:AS8075', 'bot/dc:AS8075'], kinds('20.204.152.247'));
+adsdefender_lt_dc_relabel('14.161.22.34', ['as' => 'AS45899 VNPT']);
+
+// 10. Click ảo: bot UA cũ click quảng cáo → khoá; multi-ua → chỉ ghi nhãn, không khoá
+$gclid = 'Cj0KCQiA' . str_repeat('x', 60);
+$r = hit('116.103.133.9', 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/48.0.2564.116 Safari/537.36', '/?gclid=' . $gclid . '1', 200, 'https://www.google.com/');
+ok('click QC từ UA cũ → phát hiện click ảo (bot)', $r['fraud'] !== '', $r['kind'] . '/' . $r['note'] . ' fraud=' . $r['fraud']);
+$r = hit('130.49.215.84', 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36', '/?gclid=' . $gclid . '2', 200, 'https://www.google.com/');
+ok('click QC từ IP multi-ua → nhãn bot nhưng không khoá', $r['note'] === 'multi-ua' && $r['fraud'] === '', $r['kind'] . '/' . $r['note'] . ' fraud=' . $r['fraud']);
+
+// 11. Bộ phát hiện 404: dò file 3 lần / 10 phút → khoá (dưới ngưỡng 20 lần 404 chung)
+global $wp_query;
+$lk = $wpdb->prefix . ADSDEFENDER_LOCKOUT_TABLE;
+$locked = fn($ip) => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `$lk` WHERE ip = %s", $ip));
+$_SERVER['REMOTE_ADDR'] = '193.34.212.54';
+$seq = [];
+foreach (['/x1.php', '/.env', '/x2.php'] as $p) {
+    $_SERVER['REQUEST_URI'] = $p; $wp_query->set_404();
+    try { do_action('wp', $GLOBALS['wp']); } catch (\Throwable $e) {}
+    $seq[] = $locked('193.34.212.54');
+}
+ok('dò file: lần 1–2 chưa khoá, lần 3 khoá', $seq[0] === 0 && $seq[1] === 0 && $seq[2] > 0, $seq);
+$_SERVER['REMOTE_ADDR'] = '42.113.248.100';
+foreach (['/a-1/', '/a-2/', '/a-3/', '/a-4/'] as $p) { $_SERVER['REQUEST_URI'] = $p; $wp_query->set_404(); try { do_action('wp', $GLOBALS['wp']); } catch (\Throwable $e) {} }
+ok('4 lần 404 trang thường → không khoá', $locked('42.113.248.100') === 0);
+
+// 12. Nâng cấp: dòng tải trước cũ (human + prefetch-proxy) → prefetch
+$wpdb->insert($t, ['created_at' => current_time('mysql'), 'ip' => '193.186.4.135', 'kind' => 'human', 'note' => 'prefetch-proxy', 'url' => home_url('/x/'), 'source' => 'google_organic']);
+update_option('adsdefender_lt_db', 6);
+adsdefender_lt_create_table();
+ok('nâng cấp DB 7: dòng tải trước cũ → kind prefetch', kinds('193.186.4.135') === ['prefetch/prefetch-proxy'] && (int) get_option('adsdefender_lt_db') === 7, kinds('193.186.4.135'));
+
+// 13. Script cuối trang có báo "đã mở trang tải trước"
+ob_start(); do_action('wp_footer'); $f = ob_get_clean();
+ok('script cuối trang có adsdefender_lt_view + prerenderingchange', str_contains($f, 'adsdefender_lt_view') && str_contains($f, 'prerenderingchange'));
+
+file_put_contents('/out/bot.json', json_encode($R, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));

@@ -39,14 +39,14 @@ function adsdefender_404_is_excluded(string $uri): bool
 
 // ─── Record 404 event ─────────────────────────────────────────────────────────
 
-function adsdefender_404_record(string $ip, string $uri): void
+function adsdefender_404_record(string $ip, string $uri, string $type = '404'): void
 {
     global $wpdb;
     $table = $wpdb->prefix . ADSDEFENDER_BF_TABLE;
     if ($wpdb->get_var("SHOW TABLES LIKE '{$table}'") !== $table) return;
 
     $wpdb->insert($table, [
-        'type'       => '404',
+        'type'       => $type,
         'value'      => substr($ip, 0, 45),
         'created_at' => current_time('mysql'),
     ]);
@@ -54,7 +54,7 @@ function adsdefender_404_record(string $ip, string $uri): void
 
 // ─── Count 404s ───────────────────────────────────────────────────────────────
 
-function adsdefender_404_count(string $ip, int $window_secs): int
+function adsdefender_404_count(string $ip, int $window_secs, string $type = '404'): int
 {
     global $wpdb;
     $table = $wpdb->prefix . ADSDEFENDER_BF_TABLE;
@@ -62,8 +62,8 @@ function adsdefender_404_count(string $ip, int $window_secs): int
 
     $since = gmdate('Y-m-d H:i:s', time() - $window_secs);
     return (int) $wpdb->get_var($wpdb->prepare(
-        "SELECT COUNT(*) FROM `{$table}` WHERE type='404' AND value=%s AND created_at >= %s",
-        $ip, $since
+        "SELECT COUNT(*) FROM `{$table}` WHERE type=%s AND value=%s AND created_at >= %s",
+        $type, $ip, $since
     ));
 }
 
@@ -97,11 +97,18 @@ add_action('wp', function () {
 
     adsdefender_404_record($ip, $uri);
     $count = adsdefender_404_count($ip, $cfg['window_secs']);
+    // Dò file (shell .php, .env, .git, backup…): người thật không bao giờ mở → 3 lần trong 10 phút
+    // là khoá, không chờ đủ ngưỡng 404 chung (máy dò thường dừng ngay dưới ngưỡng, vd. 19 / 20)
+    $probe = 0;
+    if (adsdefender_is_probe_path(adsdefender_request_path())) {
+        adsdefender_404_record($ip, $uri, '404p');
+        $probe = adsdefender_404_count($ip, 600, '404p');
+    }
 
-    if ($count >= $cfg['max_404']) {
+    if ($count >= $cfg['max_404'] || $probe >= 3) {
         adsdefender_upsert_lockout($ip, '404_flood');
         adsdefender_log_block($ip, 'flood_404');
-        adsdefender_sec_log('flood_404', $ip, "{$count}x 404 | {$uri}");
+        adsdefender_sec_log('flood_404', $ip, ($probe >= 3 ? "{$probe}x dò file" : "{$count}x 404") . " | {$uri}");
         // Không exit ở đây — để WP render trang 404 bình thường
         // IP sẽ bị block ở request tiếp theo qua check_ip()
     }

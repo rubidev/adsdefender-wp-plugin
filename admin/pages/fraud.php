@@ -1153,7 +1153,7 @@ function adsdefender_fraud_tab_live(): void
     .lt-cv{color:#00712d;font-weight:600}
     .lt-k{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
     .lt-k.human{background:#e7f5ec;color:#00712d}.lt-k.good_bot{background:#e8f0fe;color:#1d4ed8}
-    .lt-k.bot{background:#fdf2e2;color:#9a5b00}.lt-k.blocked{background:#fde8e8;color:#b32d2e}
+    .lt-k.bot{background:#fdf2e2;color:#9a5b00}.lt-k.blocked{background:#fde8e8;color:#b32d2e}.lt-k.prefetch{background:#f0f0f1;color:#50575e}
     .lt-s{font-size:11px;padding:1px 7px;border-radius:10px;background:#f0f0f1;color:#50575e;white-space:nowrap}
     .lt-s.ads{background:#2271b1;color:#fff}.lt-s.gorg{background:#e7f5ec;color:#00712d}
     .lt-path{font-family:ui-monospace,Consolas,monospace;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
@@ -1275,6 +1275,7 @@ function adsdefender_fraud_tab_live(): void
             <option value="human" data-scope="all">Người thật</option>
             <option value="bots" data-scope="bots all">Bot</option><option value="blocked" data-scope="bots all">Bị chặn</option>
             <option value="conv" data-scope="people all">✅ Chuyển đổi</option>
+            <option value="prefetch" data-scope="all" title="Trình duyệt tải trước trang (chưa chắc khách mở) — chỉ hiện ở tab Tất cả">Tải trước</option>
             <option value="fraud">🛑 Click ảo</option>
         </select>
         <select id="lt-source">
@@ -1340,7 +1341,16 @@ function adsdefender_fraud_tab_live(): void
             var b = e.target.closest('button[data-scope]'); if (b && b.dataset.scope !== scope) setScope(b.dataset.scope, true);
         });
         var MT = {e: 'chính xác', p: 'cụm từ', b: 'rộng'};
-        var KIND = {human: 'Người thật', good_bot: 'Bot thật', bot: 'Bot', blocked: 'Bị chặn'};
+        var KIND = {human: 'Người thật', good_bot: 'Bot thật', bot: 'Bot', blocked: 'Bị chặn', prefetch: 'Tải trước'};
+        var NOTE = {'prefetch-proxy': 'Chrome tải trước trang qua proxy của Google (ẩn IP khách) — chưa chắc khách mở trang. Khi khách mở, CanhClick ghi thêm một lượt với IP thật. IP này là của Google, không bị tính click ảo.',
+                    prefetch: 'Trình duyệt tải trước trang khi khách rê chuột vào link — chưa chắc khách mở trang',
+                    opened: 'Khách đã mở trang được tải trước (trình duyệt báo về)',
+                    fast: 'Bot: từ 10 trang / phút, cùng IP và trình duyệt', 'multi-ua': 'Bot: một IP dùng từ 5 trình duyệt khác nhau trong 10 phút',
+                    probe: 'Bot: dò file nhạy cảm / shell (.php, .env, .git…)', 'probe-ip': 'Bot: IP này vừa dò file nhạy cảm',
+                    feed: 'Đọc RSS / feed — trình đọc tin, không phải người xem trang', 'feed-ip': 'Bot: cùng IP và trình duyệt vừa đọc RSS / feed',
+                    'scan-404': 'Bot: từ 5 lỗi 404 trong 10 phút (dò thư mục)',
+                    'old-ua': 'Bot: trình duyệt quá cũ (Chrome < 90 / Firefox < 80), người thật không còn dùng'};
+        function noteText(n) { return NOTE[n] || (/^dc(:|$)/.test(n) ? 'IP trung tâm dữ liệu / cloud' + (n.length > 3 ? ' (' + n.slice(3) + ')' : '') : n); }
         var SRC = {google_ads: 'Google Ads', google_organic: 'Google', meta_ads: 'Meta Ads', tiktok_ads: 'TikTok Ads', ads: 'Quảng cáo',
                    organic: 'Tìm kiếm', social: 'Mạng xã hội', referral: 'Website khác', direct: 'Trực tiếp', internal: 'Nội bộ'};
         var body = document.getElementById('lt-body');
@@ -1359,7 +1369,7 @@ function adsdefender_fraud_tab_live(): void
         });
         function row(r, fresh) {
             var ti = r.ti ? ' <span class="lt-k blocked" title="Threat Intel">' + esc(r.ti) + '</span>' : '';
-            var kindTitle = r.note ? ' title="' + esc(r.note) + '"' : '';
+            var kindTitle = r.note ? ' title="' + esc(noteText(r.note)) + '"' : '';
             var you = r.ip === mine ? ' <span class="lt-s" title="IP của bạn">bạn</span>' : '';
             var tr = document.createElement('tr');
             var n = r.n || 1, lp = r.last_path != null ? r.last_path : r.path, lm = r.last_method || r.method, ls = r.last_status || r.status;
@@ -1371,9 +1381,7 @@ function adsdefender_fraud_tab_live(): void
                     '<span class="ads-geo sm" data-ip="' + esc(r.ip) + '"></span></td>' +
                 '<td>' + (r.conv ? '<span class="lt-k conv">' + esc(r.conv_name) + '</span>' + (r.kind !== 'human' ? '<br><span class="lt-k ' + esc(r.kind) + '"' + kindTitle + '>' + esc(KIND[r.kind] || r.kind) + '</span>' : '')
                                  : '<span class="lt-k ' + esc(r.kind) + '"' + kindTitle + '>' + esc(KIND[r.kind] || r.kind) + '</span>') +
-                    (/^prefetch/.test(r.note || '') ? ' <span class="lt-s" title="' + (r.note === 'prefetch-proxy'
-                        ? 'Chrome tải trước trang qua proxy của Google (ẩn IP khách) — khách có thể chưa mở trang. IP hiện là của Google, không bị tính click ảo.'
-                        : 'Trình duyệt tải trước trang khi khách rê chuột vào link — có thể chưa mở trang') + '">tải trước</span>' : '') + '</td>' +
+                    (r.note === 'opened' ? ' <span class="lt-s" title="' + esc(NOTE.opened) + '">mở sau tải trước</span>' : '') + '</td>' +
                 '<td>' + srcBadge(r) + '</td>' +
                 '<td>' + trk(r) + '</td>' +
                 (r.conv
@@ -1567,7 +1575,7 @@ function adsdefender_fraud_tab_live(): void
                 '<b>Nguồn giới thiệu:</b> ' + (r.referer ? esc(r.referer) : '<i>không có</i>') + '<br>' +
                 '<b>User-Agent:</b> ' + (r.ua ? esc(r.ua) : '<i>trống</i>') + '<br>' +
                 (r.vid ? '<b>Matomo visitor ID:</b> <code>' + esc(r.vid) + '</code><br>' : '') +
-                '<b>Mã tham chiếu:</b> ' + esc(r.ref) + (r.note ? ' &nbsp;·&nbsp; <b>Ghi chú:</b> ' + esc(r.note) : '') +
+                '<b>Mã tham chiếu:</b> ' + esc(r.ref) + (r.note ? ' &nbsp;·&nbsp; <b>Ghi chú:</b> ' + esc(noteText(r.note)) : '') +
                 (r.n > 1 ? '<div class="lt-items"><b>' + r.n + ' request</b> (URL / UA ở trên là của request đầu' +
                     (r.n > r.items.length ? '; hiện ' + r.items.length + ' request gần nhất' : '') + '):' +
                     r.items.map(function (x) {
