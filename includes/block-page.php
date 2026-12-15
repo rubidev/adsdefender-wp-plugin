@@ -16,7 +16,7 @@
  *  • Giọng trung tính, không hiện IP/User-Agent. Tên CanhClick chỉ có ở dòng
  *    giới thiệu cuối trang (bp_promo, tắt được), không bao giờ có ở trang 404
  *    của Hide Login. Thay vào đó là MÃ THAM CHIẾU: khách gửi mã cho chủ site, admin tra ra IP ở
- *    Chống Click Fraud → Sync & Kiểm tra để gỡ chặn nếu nhầm.
+ *    Chống click ảo → Kiểm tra để gỡ chặn nếu nhầm.
  *  • Request không phải trang HTML (AJAX, REST, API) nhận văn bản ngắn.
  */
 if (!defined('ABSPATH')) exit;

@@ -6,7 +6,7 @@
  * Plugin Name:  CanhClick
  * Plugin URI:   https://saigon.pro/canhclick/
  * Description:  Chặn click ảo, chặn bot, lọc spam, bảo vệ website và ngân sách Google Ads.
- * Version:      1.2.1
+ * Version:      1.3.0
  * Author:       saigon.pro
  * Author URI:   https://saigon.pro
  * Copyright:    (c) 2026 saigon.pro
@@ -103,10 +103,10 @@
  *    menu.php               — Đăng ký menu + các trang có tab
  *    common.php             — Quyền Manager, lưu cài đặt theo mục, chuyển hướng URL cũ
  *    pages/dashboard.php    — 📊 Tổng quan
- *    pages/fraud.php        — 🎯 Chống Click Fraud
+ *    pages/fraud.php        — 🎯 Chống click ảo (+ Live Traffic, tab Kết nối hiện ở Cài đặt)
  *    pages/security.php     — 🛡 Bảo mật
  *    pages/marketing.php    — 🚀 Marketing (Scripts & Tracking)
- *    pages/settings.php     — ⚙️ Cài đặt chung (Module, Telegram, Phân quyền, Cập nhật)
+ *    pages/settings.php     — ⚙️ Cài đặt (Kết nối, IP khách, Trang chặn, Telegram, Phân quyền, Module, Cập nhật)
  *
  * ════════════════════════════════════════════════════════════════════════════════
  *  CHANGELOG: xem CHANGELOG.md trong repo (để ngoài file PHP cho scanner
@@ -128,7 +128,7 @@ if (defined('ADSDEFENDER_DIR')) {
 }
 
 define('ADSDEFENDER_MAIN_FILE',  __FILE__);
-define('ADSDEFENDER_VERSION',    '1.2.1');
+define('ADSDEFENDER_VERSION',    '1.3.0');
 define('ADSDEFENDER_IS_BRIDGE',  false);
 define('ADSDEFENDER_UPDATE_URL', 'https://raw.githubusercontent.com/rubidev/adsdefender-wp-plugin/main/canhclick-update.json');
 

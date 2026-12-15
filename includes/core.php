@@ -112,8 +112,8 @@ add_action('admin_notices', function () {
     if (!current_user_can('manage_options')) return;
     if (get_option('adsdefender_last_error', '') !== ADSDEFENDER_TOKEN_ERROR_MSG) return;
     $url = function_exists('adsdefender_admin_url')
-        ? adsdefender_admin_url('adsdefender-fraud', 'connect')
-        : admin_url('admin.php?page=adsdefender-fraud');
+        ? adsdefender_admin_url('adsdefender-settings', 'connect')
+        : admin_url('admin.php?page=adsdefender-settings&tab=connect');
     echo '<div class="notice notice-error"><p>⛔ <strong>CanhClick:</strong> '
         . esc_html(ADSDEFENDER_TOKEN_ERROR_MSG)
         . ' — máy chủ từ chối đồng bộ. Danh sách IP đang chặn vẫn giữ nguyên. '

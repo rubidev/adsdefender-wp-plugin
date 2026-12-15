@@ -40,7 +40,7 @@ define('ADSDEFENDER_OPTION_MODULES', 'adsdefender_modules');
 // ─── Module ───────────────────────────────────────────────────────────────────
 //
 // Chống click fraud là lõi, luôn chạy. Bảo mật và Marketing là module bật/tắt
-// được ở Cài đặt chung → Module. Module tắt thì file của nó KHÔNG được nạp:
+// được ở Cài đặt → Module. Module tắt thì file của nó KHÔNG được nạp:
 // site nhẹ hơn và không có hook nào của module đó chạy.
 //
 // scripts.php luôn nạp dù nằm ở menu Marketing: nó chèn mã TrackSG (Matomo) —

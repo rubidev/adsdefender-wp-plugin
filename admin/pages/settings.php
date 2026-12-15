@@ -5,7 +5,8 @@
 if (!defined('ABSPATH')) exit;
 
 // ════════════════════════════════════════════════════════════════════════════
-// Trang ⚙️ Cài đặt chung: module, thông báo Telegram, phân quyền, cập nhật
+// Trang ⚙️ Cài đặt: kết nối CanhClick, IP khách & máy chủ, module, trang chặn,
+// thông báo Telegram, phân quyền, cập nhật
 // ════════════════════════════════════════════════════════════════════════════
 
 // ─── Tab Module ───────────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ function adsdefender_settings_tab_modules(): void
     $can_edit = adsdefender_is_manager();
     ?>
     <p style="max-width:720px;color:#555">
-        <strong>🎯 Chống Click Fraud</strong> là lõi của plugin và luôn chạy. Các module dưới đây bật/tắt được:
+        <strong>🎯 Chống click ảo</strong> là lõi của plugin và luôn chạy. Các module dưới đây bật/tắt được:
         module tắt thì code của nó <strong>không được nạp</strong> và menu tương ứng bị ẩn.
         Cài đặt của module được giữ nguyên — bật lại là chạy như cũ.
     </p>
@@ -78,6 +79,119 @@ add_action('admin_post_adsdefender_save_modules', function () {
 
 // ─── Tab Trang chặn ───────────────────────────────────────────────────────────
 
+// ─── Tab IP khách & Máy chủ ───────────────────────────────────────────────────
+// Cách lấy IP thật (Cloudflare / proxy), loại web server, tra độ nguy hiểm và vị trí IP.
+// Dùng chung cho mọi tính năng (chống click ảo, bảo mật, Live Traffic).
+
+function adsdefender_settings_tab_network(): void
+{
+    $opts = adsdefender_settings();
+    adsdefender_settings_form_open('net_ip');
+    ?>
+    <h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">🌐 IP thật của khách</h3>
+    <table class="form-table">
+        <tr>
+            <th>IP thật của khách</th>
+            <td>
+                <label style="display:block;margin-bottom:4px"><input type="checkbox" name="adsdefender_settings[behind_cloudflare]" value="1" <?php checked(!empty($opts['behind_cloudflare'])); ?>>
+                    Site chạy sau <strong>Cloudflare</strong> (proxy cam) — lấy IP từ <code>CF-Connecting-IP</code></label>
+                <label style="display:block"><input type="checkbox" name="adsdefender_settings[behind_proxy]" value="1" <?php checked(!empty($opts['behind_proxy'])); ?>>
+                    Site chạy sau <strong>reverse proxy / load balancer</strong> khác — lấy IP từ <code>X-Real-IP</code></label>
+                <div style="margin:4px 0 0 24px">
+                    <label style="font-size:12px;color:#50575e">Proxy tin cậy (IP / CIDR, mỗi dòng 1) — chỉ cần khi proxy dùng IP công khai, vd. CDN khác Cloudflare:</label><br>
+                    <textarea name="adsdefender_settings[trusted_proxies]" rows="2" style="width:320px;font-family:monospace;font-size:12px" placeholder="203.0.113.10&#10;198.51.100.0/24"><?php echo esc_textarea($opts['trusted_proxies'] ?? ''); ?></textarea>
+                    <p class="description" style="margin:2px 0 0"><code>X-Real-IP</code> chỉ được tin khi kết nối đến từ proxy nội bộ (127.0.0.1, 10.x, 172.16–31.x, 192.168.x) hoặc IP trong ô này —
+                        kẻ gian gọi thẳng vào server không giả được IP.</p>
+                </div>
+                <?php $remote_now = $_SERVER['REMOTE_ADDR'] ?? ''; $real_now = adsdefender_get_real_ip(); ?>
+                <p class="description">Chọn sai thì mọi khách hiện chung một IP (của proxy) → chặn 1 người là chặn tất cả.
+                    Header Cloudflare chỉ được tin khi request thật sự đi qua dải IP của Cloudflare (chống giả mạo).
+                    <br>Hiện tại: kết nối từ <code><?php echo esc_html($remote_now); ?></code>, plugin nhận IP của bạn là
+                    <code><?php echo esc_html($real_now); ?></code>.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>Web Server</th>
+            <td>
+                <select name="adsdefender_settings[web_server]">
+                    <option value="auto"          <?php selected($opts['web_server'] ?? 'auto', 'auto'); ?>>Tự động phát hiện</option>
+                    <option value="openlitespeed" <?php selected($opts['web_server'] ?? '', 'openlitespeed'); ?>>OpenLiteSpeed (OLS)</option>
+                    <option value="litespeed"     <?php selected($opts['web_server'] ?? '', 'litespeed'); ?>>LiteSpeed Enterprise</option>
+                    <option value="nginx"         <?php selected($opts['web_server'] ?? '', 'nginx'); ?>>Nginx</option>
+                    <option value="apache"        <?php selected($opts['web_server'] ?? '', 'apache'); ?>>Apache</option>
+                </select>
+                <p class="description" style="margin-top:4px">
+                    <b>OLS/Nginx:</b> dùng cookie bypass cache &nbsp;|&nbsp;
+                    <b>LiteSpeed/Apache:</b> ghi Deny vào <code>.htaccess</code> &nbsp;|&nbsp;
+                    <b>Tự động:</b> đọc <code>$_SERVER['SERVER_SOFTWARE']</code>
+                </p>
+            </td>
+        </tr>
+    </table>
+    <h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">🔍 Tra độ nguy hiểm của IP (AbuseIPDB)</h3>
+    <table class="form-table">
+        <tr id="abuseipdb">
+            <th>AbuseIPDB API Key</th>
+            <td>
+                <input type="password" name="adsdefender_settings[abuseipdb_key]"
+                    value="<?php echo esc_attr($opts['abuseipdb_key'] ?? ''); ?>"
+                    class="regular-text" placeholder="Dán API Key từ abuseipdb.com" autocomplete="new-password">
+                <p class="description">Miễn phí 1000 check/ngày tại <a href="https://www.abuseipdb.com/account/api" target="_blank">abuseipdb.com/account/api</a>. Dùng để tra cứu độ nguy hiểm của IP trong Block Log và Security Events.</p>
+            </td>
+        </tr>
+    </table>
+<h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">📍 Vị trí khách</h3>
+    <table class="form-table">
+        <tr id="geo">
+            <th>Hiện vị trí IP</th>
+            <td>
+                <input type="hidden" name="adsdefender_settings[geo_enabled]" value="0">
+                <label><input type="checkbox" name="adsdefender_settings[geo_enabled]" value="1" <?php checked(adsdefender_geo_enabled()); ?>>
+                    Hiện quốc gia / tỉnh / nhà mạng dưới mỗi IP trong Live Traffic, Block Log, Security Events</label>
+                <p class="description">Chỉ tra các IP đang hiển thị trong trang quản trị (không tra lúc khách truy cập, không làm chậm web), cache 30 ngày mỗi IP.
+                    IP được gửi tới dịch vụ tra cứu bên dưới. Nhãn <b>datacenter</b> = IP máy chủ / cloud (thường là bot, VPN), <b>di động</b> = mạng 3G/4G/5G.<br>
+                    Lưu ý: vị trí theo IP chỉ là ước lượng — IP 4G ở Việt Nam thường hiện Hà Nội / TP.HCM (nơi đặt gateway nhà mạng) dù khách ở tỉnh khác.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>Nguồn tra</th>
+            <td>
+                <?php $gp = adsdefender_geo_provider(); ?>
+                <label style="display:block;margin-bottom:6px"><input type="radio" name="adsdefender_settings[geo_provider]" value="ip2location" <?php checked($gp, 'ip2location'); ?>>
+                    <b>IP2Location.io</b> (khuyên dùng) — tỉnh / thành ở Việt Nam sát hơn</label>
+                <label style="display:block"><input type="radio" name="adsdefender_settings[geo_provider]" value="ipapi" <?php checked($gp, 'ipapi'); ?>>
+                    <b>ip-api.com</b> — có sẵn nhãn di động / datacenter, tra nhanh 100 IP / lần</label>
+                <p class="description">Đổi nguồn sẽ xoá cache vị trí cũ để tra lại bằng nguồn mới.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>IP2Location.io key</th>
+            <td>
+                <input type="password" name="adsdefender_settings[geo_key_i2l]"
+                    value="<?php echo esc_attr($opts['geo_key_i2l'] ?? ''); ?>"
+                    class="regular-text" placeholder="Để trống = 1.000 lượt / ngày" autocomplete="new-password">
+                <p class="description">Đăng ký miễn phí tại <a href="https://www.ip2location.io/sign-up" target="_blank">ip2location.io</a> để có 50.000 lượt / tháng (dùng thương mại được).
+                    Gói Free không báo mạng di động — nhãn <b>datacenter</b> được nhận ra theo ASN của các nhà cung cấp cloud lớn (Google, AWS, Azure, Alibaba…).
+                    Gói trả phí (có <i>usage_type</i>) hiện đủ nhãn di động / datacenter.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>ip-api Pro key</th>
+            <td>
+                <input type="password" name="adsdefender_settings[geo_key]"
+                    value="<?php echo esc_attr($opts['geo_key'] ?? ''); ?>"
+                    class="regular-text" placeholder="Để trống = dùng bản miễn phí" autocomplete="new-password">
+                <p class="description">Bản miễn phí: giới hạn 15 lần tra / phút (mỗi lần tới 100 IP), qua HTTP, chỉ cho mục đích phi thương mại.
+                    Dùng cho website kinh doanh nên mua key Pro tại <a href="https://members.ip-api.com/" target="_blank">members.ip-api.com</a> (HTTPS, không giới hạn).</p>
+            </td>
+        </tr>
+    </table>
+    <?php
+    adsdefender_settings_form_close();
+}
+
+// ─── Tab Trang chặn ───────────────────────────────────────────────────────────
+
 function adsdefender_settings_tab_blockpage(): void
 {
     $opts  = adsdefender_settings();
@@ -93,6 +207,41 @@ function adsdefender_settings_tab_blockpage(): void
         Trang trả đúng mã HTTP (403 / 429), không bị Google index, không bị plugin cache lưu, và <strong>không</strong> hiển thị IP của khách.</p>
     <?php adsdefender_settings_form_open('block_page'); ?>
     <table class="form-table">
+        <tr>
+            <th>Hành động khi block</th>
+            <td>
+                <?php
+                $ba       = $opts['block_action'] ?? '403';
+                $rurl     = trim($opts['redirect_url'] ?? '');
+                $rhost    = strtolower((string) wp_parse_url($rurl, PHP_URL_HOST));
+                $rself    = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+                $rinvalid = $ba === 'redirect' && ($rhost === '' || $rhost === $rself);
+                ?>
+                <select name="adsdefender_settings[block_action]" id="ads-block-action">
+                    <option value="403"      <?php selected($ba, '403'); ?>>Hiện trang chặn (khuyến nghị)</option>
+                    <option value="redirect" <?php selected($ba, 'redirect'); ?>>Chuyển sang website khác</option>
+                    <option value="blank"    <?php selected($ba, 'blank'); ?>>Trang trắng</option>
+                </select>
+                <p class="description">Dùng chung cho mọi lớp bảo vệ (click ảo, lockout, Firewall…). Trang chặn trả đúng mã 403 và có mã tham chiếu để khách báo lại.</p>
+            </td>
+        </tr>
+        <tr id="ads-redirect-row" <?php echo $ba !== 'redirect' ? 'style="display:none"' : ''; ?>>
+            <th>Website chuyển đến</th>
+            <td><input type="url" name="adsdefender_settings[redirect_url]"
+                value="<?php echo esc_attr($rurl); ?>"
+                class="regular-text" placeholder="https://google.com/">
+                <p class="description">Phải là <strong>website khác</strong>. URL trống hoặc trỏ về chính site này sẽ không được dùng
+                    (khách sẽ bị chặn lại ngay ở trang đích → vòng lặp) — khi đó plugin tự hiện trang chặn.</p>
+                <?php if ($rinvalid): ?>
+                <p style="color:#b32d2e;margin-top:6px">⚠️ URL hiện tại không hợp lệ cho chế độ này — khách bị chặn đang thấy <strong>trang chặn</strong>.</p>
+                <?php endif; ?>
+                <script>
+                document.getElementById('ads-block-action').addEventListener('change', function () {
+                    document.getElementById('ads-redirect-row').style.display = this.value === 'redirect' ? '' : 'none';
+                });
+                </script>
+            </td>
+        </tr>
         <tr>
             <th>Tiêu đề</th>
             <td><input type="text" name="adsdefender_settings[bp_title]" class="large-text"
@@ -130,7 +279,7 @@ function adsdefender_settings_tab_blockpage(): void
             <a class="button" target="_blank" href="<?php echo esc_url($preview('not_found')); ?>">Trang đăng nhập bị ẩn (404)</a>
         </div>
         <p style="font-size:12px;color:#666;margin:14px 0 0">Khách gửi lại <strong>mã tham chiếu</strong> → tra IP tại
-            <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-fraud', 'tools') . '#ref-lookup'); ?>">Chống Click Fraud → Sync &amp; Kiểm tra</a>.</p>
+            <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-fraud', 'tools') . '#ref-lookup'); ?>">Chống click ảo → Kiểm tra</a>.</p>
     </div>
     </div>
     <?php

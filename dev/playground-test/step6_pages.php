@@ -6,10 +6,10 @@ require_once ABSPATH . 'wp-admin/includes/admin.php';
 $pages = [
   ['adsdefender', 'adsdefender_page_dashboard', ['']],
   ['adsdefender-live', 'adsdefender_page_live', ['']],
-  ['adsdefender-fraud', 'adsdefender_page_fraud', ['connect','log','manual','whitelist','groups','tools']],
-  ['adsdefender-security', 'adsdefender_page_security', ['firewall','login','hardening','threat','scanner','filemonitor','events','adminlog']],
+  ['adsdefender-fraud', 'adsdefender_page_fraud', ['log','manual','whitelist','rules','groups','tools']],
+  ['adsdefender-security', 'adsdefender_page_security', ['firewall','login','hardening','scan','scanner','filemonitor','threat','logs','events','adminlog']],
   ['adsdefender-marketing', 'adsdefender_page_marketing', ['contact','popup','leads','utm','scripts']],
-  ['adsdefender-settings', 'adsdefender_page_general', ['modules','blockpage','notify','access','update']],
+  ['adsdefender-settings', 'adsdefender_page_general', ['connect','network','blockpage','notify','access','modules','update']],
 ];
 set_current_screen('dashboard');
 foreach ($pages as [$slug, $fn, $tabs]) foreach ($tabs as $tab) {
