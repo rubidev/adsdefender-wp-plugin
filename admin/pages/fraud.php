@@ -5,10 +5,11 @@
 if (!defined('ABSPATH')) exit;
 
 // ════════════════════════════════════════════════════════════════════════════
-// Trang 🎯 Chống Click Fraud: kết nối Matomo, IP bị chặn, whitelist, cross-site
+// Trang 🎯 Chống click ảo: nhật ký chặn, chặn thủ công, whitelist, quy tắc tự động,
+// nhóm site, kiểm tra. Tab Kết nối CanhClick hiển thị ở trang ⚙️ Cài đặt.
 // ════════════════════════════════════════════════════════════════════════════
 
-// ─── Tab Kết nối & Hành động ──────────────────────────────────────────────────
+// ─── Tab Kết nối CanhClick (trang ⚙️ Cài đặt) ─────────────────────────────────
 
 function adsdefender_fraud_tab_connect(): void
 {
@@ -24,19 +25,7 @@ function adsdefender_fraud_tab_connect(): void
     }
     adsdefender_settings_form_open('fraud_connect');
     ?>
-    <table class="form-table">
-        <tr>
-            <th>Bật chặn IP</th>
-            <td><label><input type="checkbox" name="adsdefender_settings[enabled]" value="1"
-                <?php checked($opts['enabled'] ?? 0, 1); ?>> Kích hoạt — check IP mỗi request</label></td>
-        </tr>
-        <tr>
-            <th>Ghi log khi block</th>
-            <td><label><input type="checkbox" name="adsdefender_settings[log_enabled]" value="1"
-                <?php checked($opts['log_enabled'] ?? 0, 1); ?>> Lưu vào Block Log</label></td>
-        </tr>
-    </table>
-    <h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">Matomo</h3>
+<h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">Máy chủ CanhClick</h3>
     <table class="form-table">
         <tr>
             <th>Matomo URL</th>
@@ -96,181 +85,7 @@ function adsdefender_fraud_tab_connect(): void
             </td>
         </tr>
     </table>
-    <h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">Hành động</h3>
-    <table class="form-table">
-        <tr>
-            <th>IP thật của khách</th>
-            <td>
-                <label style="display:block;margin-bottom:4px"><input type="checkbox" name="adsdefender_settings[behind_cloudflare]" value="1" <?php checked(!empty($opts['behind_cloudflare'])); ?>>
-                    Site chạy sau <strong>Cloudflare</strong> (proxy cam) — lấy IP từ <code>CF-Connecting-IP</code></label>
-                <label style="display:block"><input type="checkbox" name="adsdefender_settings[behind_proxy]" value="1" <?php checked(!empty($opts['behind_proxy'])); ?>>
-                    Site chạy sau <strong>reverse proxy / load balancer</strong> khác — lấy IP từ <code>X-Real-IP</code></label>
-                <div style="margin:4px 0 0 24px">
-                    <label style="font-size:12px;color:#50575e">Proxy tin cậy (IP / CIDR, mỗi dòng 1) — chỉ cần khi proxy dùng IP công khai, vd. CDN khác Cloudflare:</label><br>
-                    <textarea name="adsdefender_settings[trusted_proxies]" rows="2" style="width:320px;font-family:monospace;font-size:12px" placeholder="203.0.113.10&#10;198.51.100.0/24"><?php echo esc_textarea($opts['trusted_proxies'] ?? ''); ?></textarea>
-                    <p class="description" style="margin:2px 0 0"><code>X-Real-IP</code> chỉ được tin khi kết nối đến từ proxy nội bộ (127.0.0.1, 10.x, 172.16–31.x, 192.168.x) hoặc IP trong ô này —
-                        kẻ gian gọi thẳng vào server không giả được IP.</p>
-                </div>
-                <?php $remote_now = $_SERVER['REMOTE_ADDR'] ?? ''; $real_now = adsdefender_get_real_ip(); ?>
-                <p class="description">Chọn sai thì mọi khách hiện chung một IP (của proxy) → chặn 1 người là chặn tất cả.
-                    Header Cloudflare chỉ được tin khi request thật sự đi qua dải IP của Cloudflare (chống giả mạo).
-                    <br>Hiện tại: kết nối từ <code><?php echo esc_html($remote_now); ?></code>, plugin nhận IP của bạn là
-                    <code><?php echo esc_html($real_now); ?></code>.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>Web Server</th>
-            <td>
-                <select name="adsdefender_settings[web_server]">
-                    <option value="auto"          <?php selected($opts['web_server'] ?? 'auto', 'auto'); ?>>Tự động phát hiện</option>
-                    <option value="openlitespeed" <?php selected($opts['web_server'] ?? '', 'openlitespeed'); ?>>OpenLiteSpeed (OLS)</option>
-                    <option value="litespeed"     <?php selected($opts['web_server'] ?? '', 'litespeed'); ?>>LiteSpeed Enterprise</option>
-                    <option value="nginx"         <?php selected($opts['web_server'] ?? '', 'nginx'); ?>>Nginx</option>
-                    <option value="apache"        <?php selected($opts['web_server'] ?? '', 'apache'); ?>>Apache</option>
-                </select>
-                <p class="description" style="margin-top:4px">
-                    <b>OLS/Nginx:</b> dùng cookie bypass cache &nbsp;|&nbsp;
-                    <b>LiteSpeed/Apache:</b> ghi Deny vào <code>.htaccess</code> &nbsp;|&nbsp;
-                    <b>Tự động:</b> đọc <code>$_SERVER['SERVER_SOFTWARE']</code>
-                </p>
-            </td>
-        </tr>
-        <tr>
-            <th>Hành động khi block</th>
-            <td>
-                <?php
-                $ba       = $opts['block_action'] ?? '403';
-                $rurl     = trim($opts['redirect_url'] ?? '');
-                $rhost    = strtolower((string) wp_parse_url($rurl, PHP_URL_HOST));
-                $rself    = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
-                $rinvalid = $ba === 'redirect' && ($rhost === '' || $rhost === $rself);
-                ?>
-                <select name="adsdefender_settings[block_action]" id="ads-block-action">
-                    <option value="403"      <?php selected($ba, '403'); ?>>Hiện trang chặn (khuyến nghị)</option>
-                    <option value="redirect" <?php selected($ba, 'redirect'); ?>>Chuyển sang website khác</option>
-                    <option value="blank"    <?php selected($ba, 'blank'); ?>>Trang trắng</option>
-                </select>
-                <p class="description">Trang chặn dùng chung cho mọi lớp bảo vệ, trả đúng mã 403 và có mã tham chiếu để khách báo lại.
-                    Tuỳ chỉnh nội dung tại <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-settings', 'blockpage')); ?>">Cài đặt chung → Trang chặn</a>.</p>
-            </td>
-        </tr>
-        <tr id="ads-redirect-row" <?php echo $ba !== 'redirect' ? 'style="display:none"' : ''; ?>>
-            <th>Website chuyển đến</th>
-            <td><input type="url" name="adsdefender_settings[redirect_url]"
-                value="<?php echo esc_attr($rurl); ?>"
-                class="regular-text" placeholder="https://google.com/">
-                <p class="description">Phải là <strong>website khác</strong>. URL trống hoặc trỏ về chính site này sẽ không được dùng
-                    (khách sẽ bị chặn lại ngay ở trang đích → vòng lặp) — khi đó plugin tự hiện trang chặn.</p>
-                <?php if ($rinvalid): ?>
-                <p style="color:#b32d2e;margin-top:6px">⚠️ URL hiện tại không hợp lệ cho chế độ này — khách bị chặn đang thấy <strong>trang chặn</strong>.</p>
-                <?php endif; ?>
-                <script>
-                document.getElementById('ads-block-action').addEventListener('change', function () {
-                    document.getElementById('ads-redirect-row').style.display = this.value === 'redirect' ? '' : 'none';
-                });
-                </script>
-            </td>
-        </tr>
-    </table>
-
-    <h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">🔒 Lockout &amp; Ban tự động</h3>
-    <table class="form-table">
-        <tr>
-            <th>Thời gian lockout tạm (phút)</th>
-            <td>
-                <input type="number" name="adsdefender_settings[lockout_duration]"
-                    value="<?php echo esc_attr($opts['lockout_duration'] ?? 1440); ?>"
-                    min="5" max="44640" class="small-text"> phút
-                <p class="description">Mặc định 1440 phút (24h). IP từ Matomo bị block tạm trong thời gian này.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>Số lần tái phạm → ban vĩnh viễn</th>
-            <td>
-                <input type="number" name="adsdefender_settings[ban_threshold]"
-                    value="<?php echo esc_attr($opts['ban_threshold'] ?? 3); ?>"
-                    min="1" max="100" class="small-text"> lần
-                <p class="description">Mặc định 3 lần. IP xuất hiện lại sau khi hết lockout sẽ bị ban vĩnh viễn vào .htaccess.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>Khoảng thời gian xét tái phạm (ngày)</th>
-            <td>
-                <input type="number" name="adsdefender_settings[ban_period]"
-                    value="<?php echo esc_attr($opts['ban_period'] ?? 7); ?>"
-                    min="1" max="365" class="small-text"> ngày
-                <p class="description">Đếm số lần lockout trong N ngày gần nhất. Vượt ngưỡng → ban vĩnh viễn.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>Tối đa IP trong .htaccess</th>
-            <td>
-                <input type="number" name="adsdefender_settings[ban_limit_htaccess]"
-                    value="<?php echo esc_attr($opts['ban_limit_htaccess'] ?? 100); ?>"
-                    min="10" max="1000" class="small-text"> IP
-                <p class="description">Mặc định 100. Chỉ permanent ban mới ghi vào .htaccess (server-level). Lockout tạm thời chỉ PHP.</p>
-            </td>
-        </tr>
-    </table>
-<h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">🔍 IP Reputation (AbuseIPDB)</h3>
-    <table class="form-table">
-        <tr id="abuseipdb">
-            <th>AbuseIPDB API Key</th>
-            <td>
-                <input type="password" name="adsdefender_settings[abuseipdb_key]"
-                    value="<?php echo esc_attr($opts['abuseipdb_key'] ?? ''); ?>"
-                    class="regular-text" placeholder="Dán API Key từ abuseipdb.com" autocomplete="new-password">
-                <p class="description">Miễn phí 1000 check/ngày tại <a href="https://www.abuseipdb.com/account/api" target="_blank">abuseipdb.com/account/api</a>. Dùng để tra cứu độ nguy hiểm của IP trong Block Log và Security Events.</p>
-            </td>
-        </tr>
-    </table>
-<h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">📍 Vị trí khách</h3>
-    <table class="form-table">
-        <tr id="geo">
-            <th>Hiện vị trí IP</th>
-            <td>
-                <input type="hidden" name="adsdefender_settings[geo_enabled]" value="0">
-                <label><input type="checkbox" name="adsdefender_settings[geo_enabled]" value="1" <?php checked(adsdefender_geo_enabled()); ?>>
-                    Hiện quốc gia / tỉnh / nhà mạng dưới mỗi IP trong Live Traffic, Block Log, Security Events</label>
-                <p class="description">Chỉ tra các IP đang hiển thị trong trang quản trị (không tra lúc khách truy cập, không làm chậm web), cache 30 ngày mỗi IP.
-                    IP được gửi tới dịch vụ tra cứu bên dưới. Nhãn <b>datacenter</b> = IP máy chủ / cloud (thường là bot, VPN), <b>di động</b> = mạng 3G/4G/5G.<br>
-                    Lưu ý: vị trí theo IP chỉ là ước lượng — IP 4G ở Việt Nam thường hiện Hà Nội / TP.HCM (nơi đặt gateway nhà mạng) dù khách ở tỉnh khác.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>Nguồn tra</th>
-            <td>
-                <?php $gp = adsdefender_geo_provider(); ?>
-                <label style="display:block;margin-bottom:6px"><input type="radio" name="adsdefender_settings[geo_provider]" value="ip2location" <?php checked($gp, 'ip2location'); ?>>
-                    <b>IP2Location.io</b> (khuyên dùng) — tỉnh / thành ở Việt Nam sát hơn</label>
-                <label style="display:block"><input type="radio" name="adsdefender_settings[geo_provider]" value="ipapi" <?php checked($gp, 'ipapi'); ?>>
-                    <b>ip-api.com</b> — có sẵn nhãn di động / datacenter, tra nhanh 100 IP / lần</label>
-                <p class="description">Đổi nguồn sẽ xoá cache vị trí cũ để tra lại bằng nguồn mới.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>IP2Location.io key</th>
-            <td>
-                <input type="password" name="adsdefender_settings[geo_key_i2l]"
-                    value="<?php echo esc_attr($opts['geo_key_i2l'] ?? ''); ?>"
-                    class="regular-text" placeholder="Để trống = 1.000 lượt / ngày" autocomplete="new-password">
-                <p class="description">Đăng ký miễn phí tại <a href="https://www.ip2location.io/sign-up" target="_blank">ip2location.io</a> để có 50.000 lượt / tháng (dùng thương mại được).
-                    Gói Free không báo mạng di động — nhãn <b>datacenter</b> được nhận ra theo ASN của các nhà cung cấp cloud lớn (Google, AWS, Azure, Alibaba…).
-                    Gói trả phí (có <i>usage_type</i>) hiện đủ nhãn di động / datacenter.</p>
-            </td>
-        </tr>
-        <tr>
-            <th>ip-api Pro key</th>
-            <td>
-                <input type="password" name="adsdefender_settings[geo_key]"
-                    value="<?php echo esc_attr($opts['geo_key'] ?? ''); ?>"
-                    class="regular-text" placeholder="Để trống = dùng bản miễn phí" autocomplete="new-password">
-                <p class="description">Bản miễn phí: giới hạn 15 lần tra / phút (mỗi lần tới 100 IP), qua HTTP, chỉ cho mục đích phi thương mại.
-                    Dùng cho website kinh doanh nên mua key Pro tại <a href="https://members.ip-api.com/" target="_blank">members.ip-api.com</a> (HTTPS, không giới hạn).</p>
-            </td>
-        </tr>
-    </table>
-    <?php
+        <?php
     adsdefender_settings_form_close();
     ?>
 <script>
@@ -357,7 +172,100 @@ document.addEventListener('DOMContentLoaded', function() {
     <?php
 }
 
-// ─── Tab Cross-site ───────────────────────────────────────────────────────────
+// ─── Tab Quy tắc tự động ─────────────────────────────────────────────────────
+// Bật chặn, tự phát hiện click ảo ngay tại site, lockout & ban tự động.
+
+function adsdefender_fraud_tab_rules(): void
+{
+    $opts = adsdefender_settings();
+    $cf   = adsdefender_cf_opts();
+    adsdefender_settings_form_open('fraud_rules');
+    ?>
+    <table class="form-table">
+        <tr>
+            <th>Bật chặn IP</th>
+            <td><label><input type="checkbox" name="adsdefender_settings[enabled]" value="1"
+                <?php checked($opts['enabled'] ?? 0, 1); ?>> Kích hoạt — check IP mỗi request</label></td>
+        </tr>
+        <tr>
+            <th>Ghi log khi block</th>
+            <td><label><input type="checkbox" name="adsdefender_settings[log_enabled]" value="1"
+                <?php checked($opts['log_enabled'] ?? 0, 1); ?>> Lưu vào Block Log</label></td>
+        </tr>
+    </table>
+    <h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">🛑 Tự phát hiện click ảo</h3>
+        <div id="click-ao" style="background:#fff;border:1px solid #dcdcde;border-radius:6px;padding:12px 16px;max-width:1000px">
+            <input type="hidden" name="adsdefender_settings[cf_enabled]" value="0">
+            <label style="font-weight:600;font-size:14px"><input type="checkbox" name="adsdefender_settings[cf_enabled]" value="1" <?php checked($cf['enabled']); ?>>
+                🛑 Tự phát hiện click ảo ngay tại site</label>
+            <span style="margin-left:12px;font-size:13px">Khi phát hiện:
+                <select name="adsdefender_settings[cf_mode]">
+                    <option value="lock" <?php selected($cf['mode'], 'lock'); ?>>Khoá IP (dùng thời gian khoá &amp; tự ban vĩnh viễn khi tái phạm)</option>
+                    <option value="flag" <?php selected($cf['mode'], 'flag'); ?>>Chỉ đánh dấu, không khoá</option>
+                </select></span>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 18px;margin-top:8px;font-size:13px">
+                <label>• Cùng IP click quảng cáo ≥
+                    <input type="number" name="adsdefender_settings[cf_clicks]" value="<?php echo (int) $cf['clicks']; ?>" min="2" max="20" style="width:56px"> lần trong
+                    <input type="number" name="adsdefender_settings[cf_hours]" value="<?php echo (int) $cf['hours']; ?>" min="1" max="168" style="width:56px"> giờ mà không chuyển đổi</label>
+                <label><input type="hidden" name="adsdefender_settings[cf_bot]" value="0"><input type="checkbox" name="adsdefender_settings[cf_bot]" value="1" <?php checked($cf['bot']); ?>>
+                    Bot / công cụ tự động click quảng cáo (bot thật của Google được bỏ qua)</label>
+                <label><input type="hidden" name="adsdefender_settings[cf_ti]" value="0"><input type="checkbox" name="adsdefender_settings[cf_ti]" value="1" <?php checked($cf['ti']); ?>>
+                    IP trong danh sách đen Threat Intel click quảng cáo</label>
+                <label><input type="checkbox" name="adsdefender_settings[cf_gclid]" value="1" <?php checked($cf['gclid']); ?>>
+                    Dùng lại gclid của lượt click khác <span class="description">(có thể là người dùng chia sẻ link)</span></label>
+                <label><input type="checkbox" name="adsdefender_settings[cf_subnet]" value="1" <?php checked($cf['subnet']); ?>>
+                    ≥ <input type="number" name="adsdefender_settings[cf_subnet_n]" value="<?php echo (int) $cf['subnet_n']; ?>" min="3" max="50" style="width:52px"> IP cùng dải /24 click trong 1 giờ
+                    <span class="description">(cẩn thận với mạng di động dùng chung dải)</span></label>
+            </div>
+            <p class="description" style="margin:6px 0 0">Cần bật <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-live')); ?>">Live Traffic</a>. IP whitelist, IP admin và IP đã có chuyển đổi (gọi điện, gửi form…) không bị tính là click lặp.
+                Chặn trên website <strong>không</strong> làm Google ngừng tính tiền — hãy đưa IP vào <em>loại trừ IP</em> của Google Ads (bảng bên dưới).</p>
+        </div>
+<h3 style="font-size:14px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #eee">🔒 Lockout &amp; Ban tự động</h3>
+    <table class="form-table">
+        <tr>
+            <th>Thời gian lockout tạm (phút)</th>
+            <td>
+                <input type="number" name="adsdefender_settings[lockout_duration]"
+                    value="<?php echo esc_attr($opts['lockout_duration'] ?? 1440); ?>"
+                    min="5" max="44640" class="small-text"> phút
+                <p class="description">Mặc định 1440 phút (24h). IP từ Matomo bị block tạm trong thời gian này.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>Số lần tái phạm → ban vĩnh viễn</th>
+            <td>
+                <input type="number" name="adsdefender_settings[ban_threshold]"
+                    value="<?php echo esc_attr($opts['ban_threshold'] ?? 3); ?>"
+                    min="1" max="100" class="small-text"> lần
+                <p class="description">Mặc định 3 lần. IP xuất hiện lại sau khi hết lockout sẽ bị ban vĩnh viễn vào .htaccess.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>Khoảng thời gian xét tái phạm (ngày)</th>
+            <td>
+                <input type="number" name="adsdefender_settings[ban_period]"
+                    value="<?php echo esc_attr($opts['ban_period'] ?? 7); ?>"
+                    min="1" max="365" class="small-text"> ngày
+                <p class="description">Đếm số lần lockout trong N ngày gần nhất. Vượt ngưỡng → ban vĩnh viễn.</p>
+            </td>
+        </tr>
+        <tr>
+            <th>Tối đa IP trong .htaccess</th>
+            <td>
+                <input type="number" name="adsdefender_settings[ban_limit_htaccess]"
+                    value="<?php echo esc_attr($opts['ban_limit_htaccess'] ?? 100); ?>"
+                    min="10" max="1000" class="small-text"> IP
+                <p class="description">Mặc định 100. Chỉ permanent ban mới ghi vào .htaccess (server-level). Lockout tạm thời chỉ PHP.</p>
+            </td>
+        </tr>
+    </table>
+    <p class="description">Cách chặn (trang chặn / chuyển hướng / trang trắng) đặt ở
+        <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-settings', 'blockpage')); ?>">Cài đặt → Trang chặn</a>.</p>
+    <?php
+    adsdefender_settings_form_close();
+}
+
+// ─── Tab Nhóm site (cross-site) ───────────────────────────────────────────────
 
 function adsdefender_fraud_tab_groups(): void
 {
@@ -529,7 +437,7 @@ function adsdefender_fraud_tab_groups(): void
     <?php
 }
 
-// ─── Tab Sync & Kiểm tra ──────────────────────────────────────────────────────
+// ─── Tab Kiểm tra (đồng bộ, mã tham chiếu, IP / Visitor ID) ──────────────────────────────────────────────────────
 
 function adsdefender_fraud_tab_tools(): void
 {
@@ -1281,7 +1189,8 @@ function adsdefender_fraud_tab_live(): void
         <summary>⚙ Cài đặt
             <span class="description">Ghi log: <b style="color:<?php echo $o['enabled'] ? '#00a32a' : '#d63638'; ?>"><?php echo $o['enabled'] ? 'bật' : 'tắt'; ?></b>
                 (giữ <?php echo (int) $o['hours']; ?> giờ) · Tự phát hiện click ảo:
-                <b><?php echo !$cf['enabled'] ? 'tắt' : ($cf['mode'] === 'lock' ? 'khoá IP' : 'chỉ đánh dấu'); ?></b></span></summary>
+                <b><?php echo !$cf['enabled'] ? 'tắt' : ($cf['mode'] === 'lock' ? 'khoá IP' : 'chỉ đánh dấu'); ?></b>
+                — <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-fraud', 'rules') . '#click-ao'); ?>">đổi ở Chống click ảo → Quy tắc tự động</a></span></summary>
         <?php adsdefender_settings_form_open('live_traffic'); ?>
         <label style="font-weight:600;font-size:14px"><input type="checkbox" name="adsdefender_settings[lt_enabled]" value="1" <?php checked($o['enabled']); ?>>
             Ghi lại mọi lượt truy cập (Live Traffic)</label>
@@ -1294,32 +1203,6 @@ function adsdefender_fraud_tab_live(): void
             <input type="number" name="adsdefender_settings[lt_max_rows]" value="<?php echo (int) $o['max_rows']; ?>" min="1000" max="200000" step="1000" style="width:90px"> dòng</span>
         <p class="description" style="margin:6px 0 0">Mỗi lượt xem trang thêm 1 dòng vào database (không ghi file tĩnh, wp-admin, AJAX, cron). Site nhiều traffic nên để thời gian giữ ngắn.</p>
 
-        <div style="border-top:1px solid #f0f0f1;margin-top:12px;padding-top:12px">
-            <input type="hidden" name="adsdefender_settings[cf_enabled]" value="0">
-            <label style="font-weight:600;font-size:14px"><input type="checkbox" name="adsdefender_settings[cf_enabled]" value="1" <?php checked($cf['enabled']); ?>>
-                🛑 Tự phát hiện click ảo ngay tại site</label>
-            <span style="margin-left:12px;font-size:13px">Khi phát hiện:
-                <select name="adsdefender_settings[cf_mode]">
-                    <option value="lock" <?php selected($cf['mode'], 'lock'); ?>>Khoá IP (dùng thời gian khoá &amp; tự ban vĩnh viễn khi tái phạm)</option>
-                    <option value="flag" <?php selected($cf['mode'], 'flag'); ?>>Chỉ đánh dấu, không khoá</option>
-                </select></span>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px 18px;margin-top:8px;font-size:13px">
-                <label>• Cùng IP click quảng cáo ≥
-                    <input type="number" name="adsdefender_settings[cf_clicks]" value="<?php echo (int) $cf['clicks']; ?>" min="2" max="20" style="width:56px"> lần trong
-                    <input type="number" name="adsdefender_settings[cf_hours]" value="<?php echo (int) $cf['hours']; ?>" min="1" max="168" style="width:56px"> giờ mà không chuyển đổi</label>
-                <label><input type="hidden" name="adsdefender_settings[cf_bot]" value="0"><input type="checkbox" name="adsdefender_settings[cf_bot]" value="1" <?php checked($cf['bot']); ?>>
-                    Bot / công cụ tự động click quảng cáo (bot thật của Google được bỏ qua)</label>
-                <label><input type="hidden" name="adsdefender_settings[cf_ti]" value="0"><input type="checkbox" name="adsdefender_settings[cf_ti]" value="1" <?php checked($cf['ti']); ?>>
-                    IP trong danh sách đen Threat Intel click quảng cáo</label>
-                <label><input type="checkbox" name="adsdefender_settings[cf_gclid]" value="1" <?php checked($cf['gclid']); ?>>
-                    Dùng lại gclid của lượt click khác <span class="description">(có thể là người dùng chia sẻ link)</span></label>
-                <label><input type="checkbox" name="adsdefender_settings[cf_subnet]" value="1" <?php checked($cf['subnet']); ?>>
-                    ≥ <input type="number" name="adsdefender_settings[cf_subnet_n]" value="<?php echo (int) $cf['subnet_n']; ?>" min="3" max="50" style="width:52px"> IP cùng dải /24 click trong 1 giờ
-                    <span class="description">(cẩn thận với mạng di động dùng chung dải)</span></label>
-            </div>
-            <p class="description" style="margin:6px 0 0">Cần bật Live Traffic. IP whitelist, IP admin và IP đã có chuyển đổi (gọi điện, gửi form…) không bị tính là click lặp.
-                Chặn trên website <strong>không</strong> làm Google ngừng tính tiền — hãy đưa IP vào <em>loại trừ IP</em> của Google Ads (bảng bên dưới).</p>
-        </div>
         <?php adsdefender_settings_form_close('Lưu'); ?>
     </details>
 

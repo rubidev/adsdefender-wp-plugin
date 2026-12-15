@@ -290,15 +290,15 @@ add_action('admin_post_adsdefender_claim_token', function () {
     check_admin_referer('adsdefender_claim_token');
     $r = adsdefender_claim_token('manual');
     $back = function_exists('adsdefender_admin_url')
-        ? adsdefender_admin_url('adsdefender-fraud', 'connect')
-        : admin_url('admin.php?page=adsdefender-fraud');
+        ? adsdefender_admin_url('adsdefender-settings', 'connect')
+        : admin_url('admin.php?page=adsdefender-settings&tab=connect');
     // URL do chính plugin dựng (trang admin) — wp_safe_redirect sẽ đổi sang Bảng tin khi
     // siteurl khác tên miền home_url
     wp_redirect(add_query_arg('cc_claim', $r['ok'] ? 'ok' : 'err', $back));
     exit;
 });
 
-/** Khối trạng thái token ở tab Kết nối. */
+/** Khối trạng thái token ở tab Cài đặt → Kết nối CanhClick. */
 function adsdefender_claim_status_html(): string
 {
     $s      = adsdefender_claim_state();

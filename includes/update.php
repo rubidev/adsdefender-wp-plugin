@@ -119,7 +119,7 @@ add_filter('plugins_api', function ($result, $action, $args) {
     ];
 }, 10, 3);
 
-// ─── 1-click update từ tab Cài đặt chung → Cập nhật ───────────────────────────────
+// ─── 1-click update từ tab Cài đặt → Cập nhật ───────────────────────────────
 
 add_action('admin_post_adsdefender_do_update', function () {
     if (!current_user_can('update_plugins')) wp_die('Forbidden');

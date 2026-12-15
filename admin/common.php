@@ -98,11 +98,14 @@ add_action('admin_init', function () {
 function adsdefender_settings_sections(): array
 {
     return [
-        'fraud_connect'   => ['enabled', 'log_enabled', 'api_url', 'site_token', 'secret', 'site_id', 'web_server',
-                              'behind_cloudflare', 'behind_proxy', 'trusted_proxies',
-                              'block_action', 'redirect_url',
-                              'lockout_duration', 'ban_threshold', 'ban_period', 'ban_limit_htaccess',
+        // Mỗi mục = đúng các ô của MỘT form (một tab). Ô thuộc mục mà không có trên form sẽ bị
+        // lưu thành 0 / mặc định (checkbox bỏ trống) → dời ô sang tab khác phải dời cả khoá.
+        'fraud_connect'   => ['api_url', 'site_token', 'secret', 'site_id'],                    // ⚙️ Cài đặt → Kết nối
+        'net_ip'          => ['behind_cloudflare', 'behind_proxy', 'trusted_proxies', 'web_server', // ⚙️ Cài đặt → IP khách & Máy chủ
                               'abuseipdb_key', 'geo_enabled', 'geo_provider', 'geo_key_i2l', 'geo_key'],
+        'fraud_rules'     => ['enabled', 'log_enabled',                                          // 🎯 → Quy tắc tự động
+                              'cf_enabled', 'cf_mode', 'cf_clicks', 'cf_hours', 'cf_bot', 'cf_ti', 'cf_gclid', 'cf_subnet', 'cf_subnet_n',
+                              'lockout_duration', 'ban_threshold', 'ban_period', 'ban_limit_htaccess'],
         'sec_firewall'    => ['fw_enabled', 'ua_enabled', 'seo_bot_block', 'geo_site_vn_only',
                               'rl_enabled', 'rl_max_requests', 'rl_window_secs', 'rl_lockout_mins',
                               'detect_404', 'detect_404_max', 'detect_404_window', 'detect_404_lockout'],
@@ -118,9 +121,8 @@ function adsdefender_settings_sections(): array
         'sec_scanner'     => ['scan_enabled'],
         'sec_filemonitor' => ['fm_enabled', 'fm_depth'],
         'sec_adminlog'    => ['admin_log_enabled'],
-        'block_page'      => ['bp_title', 'bp_message', 'bp_contact', 'bp_promo'],
-        'live_traffic'    => ['lt_enabled', 'lt_skip_admins', 'lt_hours', 'lt_max_rows',
-                              'cf_enabled', 'cf_mode', 'cf_clicks', 'cf_hours', 'cf_bot', 'cf_ti', 'cf_gclid', 'cf_subnet', 'cf_subnet_n'],
+        'block_page'      => ['block_action', 'redirect_url', 'bp_title', 'bp_message', 'bp_contact', 'bp_promo'],
+        'live_traffic'    => ['lt_enabled', 'lt_skip_admins', 'lt_hours', 'lt_max_rows'],
         'sec_threat'      => ['ti_spamhaus', 'ti_firehol', 'ti_tor'],
     ];
 }
@@ -366,21 +368,45 @@ function adsdefender_admin_url(string $page, string $tab = '', array $args = [])
 
 /**
  * Trang có thanh tab. $tabs = ['key' => ['Nhãn (có thể chứa badge HTML)', callable], ...]
+ * Tab nhóm: 'key' => ['Nhãn', ['con1' => ['Nhãn con', callable], 'con2' => …]] — hiện thêm
+ * hàng tab con; mỗi tab con giữ slug riêng (?tab=con1) nên link cũ tới tab con vẫn đúng chỗ,
+ * ?tab=key mở tab con đầu tiên.
  * Nhãn và tiêu đề là hằng số trong code (không phải input) nên in thẳng.
  */
 function adsdefender_render_tabbed_page(string $page, string $title, array $tabs, string $default): void
 {
-    $tab = sanitize_key($_GET['tab'] ?? $default);
-    if (!isset($tabs[$tab])) $tab = $default;
+    $flat = [];   // slug → [nhãn, callable, slug tab cha]
+    foreach ($tabs as $k => $t) {
+        if (is_array($t[1]) && !is_callable($t[1])) {
+            foreach ($t[1] as $ck => $c) $flat[$ck] = [$c[0], $c[1], $k];
+        } else {
+            $flat[$k] = [$t[0], $t[1], $k];
+        }
+    }
+    $first = function (string $k) use ($tabs): string {
+        return (isset($tabs[$k]) && is_array($tabs[$k][1]) && !is_callable($tabs[$k][1])) ? (string) array_key_first($tabs[$k][1]) : $k;
+    };
+    $tab = $first(sanitize_key($_GET['tab'] ?? $default));
+    if (!isset($flat[$tab])) $tab = $first($default);
+    $parent = $flat[$tab][2];
 
     echo '<div class="wrap"><h1>' . $title . '</h1>';
     settings_errors();
-    echo '<nav class="nav-tab-wrapper" style="margin-bottom:20px">';
-    foreach ($tabs as $k => [$label]) {
-        echo '<a href="' . esc_url(adsdefender_admin_url($page, $k)) . '" class="nav-tab ' . ($tab === $k ? 'nav-tab-active' : '') . '">' . $label . '</a>';
+    echo '<nav class="nav-tab-wrapper" style="margin-bottom:' . ($parent !== $tab ? '0' : '20px') . '">';
+    foreach ($tabs as $k => $t) {
+        echo '<a href="' . esc_url(adsdefender_admin_url($page, $first($k))) . '" class="nav-tab ' . ($parent === $k ? 'nav-tab-active' : '') . '">' . $t[0] . '</a>';
     }
     echo '</nav>';
-    call_user_func($tabs[$tab][1]);
+    if ($parent !== $tab) {
+        $links = [];
+        foreach ($tabs[$parent][1] as $ck => $c) {
+            $links[] = $ck === $tab
+                ? '<strong style="padding:0 4px">' . $c[0] . '</strong>'
+                : '<a href="' . esc_url(adsdefender_admin_url($page, $ck)) . '" style="padding:0 4px">' . $c[0] . '</a>';
+        }
+        echo '<div style="margin:10px 0 18px;font-size:13px">' . implode(' <span style="color:#c3c4c7">|</span> ', $links) . '</div>';
+    }
+    call_user_func($flat[$tab][1]);
     echo '</div>';
 }
 
@@ -407,6 +433,8 @@ function adsdefender_legacy_page_target(string $page, string $tab, string $stab)
 {
     // 2.5.128: Live Traffic tách khỏi Chống Click Fraud thành menu riêng
     if ($page === 'adsdefender-fraud' && $tab === 'live') return ['adsdefender-live', ''];
+    // 1.3.0: Kết nối CanhClick dời sang ⚙️ Cài đặt
+    if ($page === 'adsdefender-fraud' && $tab === 'connect') return ['adsdefender-settings', 'connect'];
     if ($page === 'adsdefender-protect') {
         return [
             'log'       => ['adsdefender-fraud', 'log'],
@@ -418,12 +446,12 @@ function adsdefender_legacy_page_target(string $page, string $tab, string $stab)
     if ($page === 'adsdefender-system') {
         if ($tab === '' || $tab === 'settings') {
             return [
-                'connect' => ['adsdefender-fraud', 'connect'],
+                'connect' => ['adsdefender-settings', 'connect'],
                 'protect' => ['adsdefender-security', 'firewall'],
                 'server'  => ['adsdefender-security', 'hardening'],
                 'groups'  => ['adsdefender-fraud', 'groups'],
                 'tools'   => ['adsdefender-fraud', 'tools'],
-            ][$stab] ?? ['adsdefender-fraud', 'connect'];
+            ][$stab] ?? ['adsdefender-settings', 'connect'];
         }
         return [
             'scripts'     => ['adsdefender-marketing', 'scripts'],
@@ -432,7 +460,7 @@ function adsdefender_legacy_page_target(string $page, string $tab, string $stab)
             'sitescanner' => ['adsdefender-security', 'scanner'],
             'access'      => ['adsdefender-settings', 'access'],
             'update'      => ['adsdefender-settings', 'update'],
-        ][$tab] ?? ['adsdefender-fraud', 'connect'];
+        ][$tab] ?? ['adsdefender-settings', 'connect'];
     }
     return null;
 }
@@ -466,7 +494,7 @@ function adsdefender_ip_rep_modal(): void
           <?php if (!$has_key): ?>
           <div style="color:#d63638;background:#fff0f0;border:1px solid #ffc2c2;border-radius:4px;padding:12px;font-size:13px">
             ⚠️ Chưa cấu hình <strong>AbuseIPDB API Key</strong>.<br>
-            Vào <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-fraud', 'connect') . '#abuseipdb'); ?>">Chống Click Fraud → Kết nối &amp; Hành động</a> để thêm.
+            Vào <a href="<?php echo esc_url(adsdefender_admin_url('adsdefender-settings', 'network') . '#abuseipdb'); ?>">Cài đặt → IP khách &amp; Máy chủ</a> để thêm.
             Key miễn phí tại <a href="https://www.abuseipdb.com/account/api" target="_blank">abuseipdb.com</a> (1000 check/ngày).
           </div>
           <?php else: ?>

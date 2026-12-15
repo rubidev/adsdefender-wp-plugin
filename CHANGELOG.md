@@ -1,6 +1,18 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.0   SAP XEP LAI MENU QUAN TRI
+         - Chong Click Fraud → "Chong click ao": Nhat ky chan · Chan thu cong · Whitelist ·
+           Quy tac tu dong · Nhom site · Kiem tra. Mac dinh mo Nhat ky chan
+         - Tab moi "Quy tac tu dong": bat chan IP, tu phat hien click ao (truoc nam o Live
+           Traffic), lockout & ban tu dong (truoc nam o Ket noi)
+         - Cai dat chung → "Cai dat": Ket noi CanhClick (truoc o Chong Click Fraud) · IP khach &
+           May chu (Cloudflare / proxy, web server, AbuseIPDB, vi tri IP) · Trang chan (them
+           Hanh dong khi chan) · Telegram · Phan quyen · Module · Cap nhat
+         - Bao mat: gop Quet ma doc + Theo doi file → "Quet & Giam sat"; gop Security Events +
+           Admin Log → "Nhat ky" (tab con). Nhan tieng Viet: May chu & WordPress, Danh sach IP xau
+         - Marketing: Thanh lien he, Popup & Form, Nguon khach (UTM), Script & Tracking
+         - Link cu (bookmark, Telegram, thong bao) van mo dung cho moi; cai dat giu nguyen
  1.2.1   VA 3 LO HONG BI LACH
          - "Disable /xmlrpc.php" bi lach: //xmlrpc.php, /./xmlrpc.php, /wp-content/../xmlrpc.php,
            /xmlrpc.php/x van tra XML va vao duoc XML-RPC. Nay xet file PHP dang chay

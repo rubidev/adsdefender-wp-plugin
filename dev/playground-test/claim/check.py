@@ -75,7 +75,7 @@ for d in sorted(glob.glob(os.path.join(HERE, 'out-php*'))):
             and get('button', 'saved') == {'token_ok': True, 'site_id': 5, 'secret_gone': True}),
         ('tab Kết nối: thông báo, nguồn "tự động", có nút', get('button', 'connect_tab') == {'notice_ok': True, 'source_auto': True, 'button': True}),
         ('token dán tay → nguồn "dán tay"', get('button', 'source_manual') == 'manual' and get('button', 'source_back_auto') == 'auto'),
-        (f'{len(pages)} trang/tab admin: không exception', len(pages) == 26 and all(not p['exception'] for p in pages)),
+        (f'{len(pages)} trang/tab admin: không exception', len(pages) == 30 and all(not p['exception'] for p in pages)),
         # ── Không lộ
         ('token / secret không nằm trong log, last_error, trạng thái claim, request claim', get('end', 'leaks') == []),
     ]

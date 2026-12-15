@@ -200,15 +200,16 @@ if (!empty($cache_status)):
   <h3 style="margin-top:0">🔗 Truy cập nhanh</h3>
   <div style="display:flex;flex-direction:column;gap:8px">
     <?php $links = [
-      ['🎯 Chống Click Fraud — Kết nối Matomo, Block Log, Whitelist', adsdefender_admin_url('adsdefender-fraud')],
+      ['📡 Live Traffic — ai đang vào site, từ quảng cáo nào', adsdefender_admin_url('adsdefender-live')],
+      ['🎯 Chống click ảo — Nhật ký chặn, Chặn thủ công, Whitelist, Quy tắc tự động', adsdefender_admin_url('adsdefender-fraud')],
     ];
     if (adsdefender_module_enabled('security')) {
-      $links[] = ['🛡 Bảo mật — Firewall, Đăng nhập, Quét mã độc, Nhật ký', adsdefender_admin_url('adsdefender-security')];
+      $links[] = ['🛡 Bảo mật — Firewall, Đăng nhập, Quét & Giám sát, Nhật ký', adsdefender_admin_url('adsdefender-security')];
     }
     if (adsdefender_module_enabled('marketing')) {
-      $links[] = ['🚀 Marketing — Contact Bar, Popup, UTM, Scripts & Tracking', adsdefender_admin_url('adsdefender-marketing')];
+      $links[] = ['🚀 Marketing — Thanh liên hệ, Popup, Leads, Nguồn khách, Script', adsdefender_admin_url('adsdefender-marketing')];
     }
-    $links[] = ['⚙️ Cài đặt chung — Module, Telegram, Phân quyền, Cập nhật', adsdefender_admin_url('adsdefender-settings')];
+    $links[] = ['⚙️ Cài đặt — Kết nối, IP khách, Trang chặn, Telegram, Phân quyền, Cập nhật', adsdefender_admin_url('adsdefender-settings')];
     foreach ($links as [$l, $u]): ?>
     <a href="<?php echo esc_url($u); ?>" style="padding:8px 12px;background:#f6f7f7;border-radius:4px;text-decoration:none;color:#2271b1;font-size:13px;border:1px solid #e0e0e0">
       <?php echo $l; ?>

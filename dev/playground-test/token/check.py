@@ -60,7 +60,7 @@ for d in sorted(glob.glob(os.path.join(HERE, 'out-php*'))):
         ('token sai: admin notice hiện', 'Token CanhClick không hợp lệ' in (get('badtoken', 'notice') or '')),
         ('token sai: Tự động phát hiện báo lỗi', err_resp(get('badtoken', 'detect'), 'Token CanhClick không hợp lệ')
             and err_resp(get('badtoken', 'detect_badformat'), 'không đúng định dạng')),
-        (f'{len(pages)} trang/tab admin (đang có token sai): không exception', len(pages) == 26 and all(not p['exception'] for p in pages)),
+        (f'{len(pages)} trang/tab admin (đang có token sai): không exception', len(pages) == 30 and all(not p['exception'] for p in pages)),
         # ── Gỡ token
         ('gỡ token: lỗi tự xoá, quay về Secret Key', get('back', 'error_cleared') is True and get('back', 'sync') is True
             and all_super(http('back')) and get('back', 'notice') == ''),
