@@ -1,6 +1,14 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.4   NHAN BOT THEO VI TRI IP: DATACENTER, NGOAI VUNG KHACH HANG, PROXY
+         - Cai dat moi Live Traffic → "Khach hang o": chon Viet Nam thi IP nuoc khac va IP
+           proxy / VPN duoc gan Bot (bot proxy nha dan nuoc ngoai). Chi la nhan, khong chan IP,
+           khong tinh click ao. Mac dinh: moi quoc gia
+         - Sua nhan ca cac luot cu: khi cap nhat quet lai toan bo log; cron xet lai 24 gio
+           (truoc chi 35 phut); doi quoc gia khach hang thi xet lai ngay
+         - Bang Live Traffic doi nhan thanh Bot ngay khi tra ra datacenter / ngoai vung /
+           proxy, khong can tai lai trang
  1.3.3   BAT CRAWLER QUAY LAI THEO DOT NHO
          - Nho bot 24 gio: cung IP + trinh duyet da bi gan bot theo hanh vi (quet nhanh, do
            file, 404, RSS) thi cac luot quay lai trong 24 gio van la bot
