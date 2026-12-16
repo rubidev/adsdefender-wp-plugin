@@ -54,14 +54,14 @@ add_action('update_option_adsdefender_settings', function ($old, $new) {
 function adsdefender_geo_hosting_asns(): array
 {
     return [
-        15169, 396982, 19527, 36040, 139070, 139190,          // Google / Google Cloud
-        16509, 14618, 8987, 38895,                             // Amazon AWS
+        15169, 396982, 19527, 36040, 139070, 139190, 43515,   // Google / Google Cloud (43515: us-central1…)
+        16509, 14618, 8987, 38895, 7224,                       // Amazon AWS
         8075, 8068, 8069, 12076,                               // Microsoft Azure
         45102, 37963, 134963, 24429,                           // Alibaba Cloud
         132203, 45090, 133478,                                 // Tencent Cloud
         136907, 55990,                                         // Huawei Cloud
         31898,                                                 // Oracle Cloud
-        14061,                                                 // DigitalOcean
+        14061, 62567, 393406, 200130,                          // DigitalOcean
         63949,                                                 // Linode / Akamai
         20473,                                                 // Vultr / Choopa
         16276,                                                 // OVH
@@ -77,7 +77,22 @@ function adsdefender_geo_hosting_asns(): array
         202425, 204428,                                        // IP Volume / SS-Net
         49981, 36352, 46606, 40021, 29802,                     // WorldStream, ColoCrossing, Unified Layer, Contabo US, HiVelocity
         131414, 135905, 63737,                                 // Long Vân, VNPT IDC, VietServer (hosting VN)
+        12876, 60781, 28753, 16265, 36351, 26496, 47583,       // Scaleway, LeaseWeb ×3, IBM SoftLayer, GoDaddy, Hostinger
+        8100, 21859, 8560, 197540, 9123,                       // QuadraNet, Zenlayer, IONOS, netcup, Timeweb
     ];
+}
+
+/**
+ * AS là mạng datacenter / cloud: theo danh sách ASN, hoặc tên nhà mạng có dấu hiệu hosting / VPS
+ * (bắt được nhà cung cấp nhỏ chưa có trong danh sách). $as dạng "AS16509 Amazon.com, Inc.".
+ * Không xét tên "Google" (Google Fiber là mạng nhà dân) — Google Cloud đã có trong danh sách ASN.
+ */
+function adsdefender_geo_is_hosting_as(string $as): bool
+{
+    $asn = preg_match('/^AS(\d+)/i', $as, $m) ? (int) $m[1] : 0;
+    if ($asn && in_array($asn, adsdefender_geo_hosting_asns(), true)) return true;
+    return (bool) preg_match('/hosting|\bserver|data ?cent(er|re)|\bvps\b|colocation|digitalocean|linode|vultr|choopa|hetzner|contabo|'
+        . 'leaseweb|scaleway|amazon|azure|alibaba|tencent cloud|huawei cloud|oracle cloud|\bovh\b/i', $as);
 }
 
 function adsdefender_geo_create_table(): void
@@ -130,7 +145,9 @@ function adsdefender_geo_get(array $ips): array
         array_merge($ask, [ADSDEFENDER_GEO_TTL_DAYS])), ARRAY_A);
     foreach ((array) $rows as $r) {
         $d = json_decode((string) $r['data'], true);
-        if (is_array($d)) $out[$r['ip']] = $d;
+        if (!is_array($d)) continue;
+        if (empty($d['hosting']) && adsdefender_geo_is_hosting_as((string) ($d['as'] ?? ''))) $d['hosting'] = 1;
+        $out[$r['ip']] = $d;
     }
 
     $miss = array_values(array_diff($ask, array_keys($out)));
@@ -165,7 +182,7 @@ function adsdefender_geo_fetch(array $ips): array
 /** Chuẩn hoá về một dạng chung + suy cờ datacenter từ ASN nếu nguồn không báo */
 function adsdefender_geo_pack(array $d, int $asn): array
 {
-    if (empty($d['hosting']) && $asn && in_array($asn, adsdefender_geo_hosting_asns(), true)) $d['hosting'] = 1;
+    if (empty($d['hosting']) && adsdefender_geo_is_hosting_as((string) ($d['as'] ?? ''))) $d['hosting'] = 1;
     foreach (['country', 'region', 'city'] as $k) $d[$k] = substr((string) ($d[$k] ?? ''), 0, 60);
     $d['cc']  = substr((string) ($d['cc'] ?? ''), 0, 2);
     $d['isp'] = substr((string) ($d['isp'] ?? ''), 0, 80);
