@@ -182,7 +182,7 @@ do_action(ADSDEFENDER_CRON_HOOK);
 ok('cron: dòng 1 giờ / 5 giờ trước của IP Azure, Tencent (đã tra vị trí) → bot', kinds('172.184.122.193') === ['bot/dc:AS8075'] && kinds('43.130.72.177') === ['bot/dc:AS132203'], [kinds('172.184.122.193'), kinds('43.130.72.177')]);
 $geoi('119.28.103.26', ['cc' => 'SG', 'as' => 'AS132203 Tencent']); $old('119.28.103.26', 30);
 update_option('adsdefender_lt_db', 7); adsdefender_lt_create_table();
-ok('nâng cấp DB 8: dòng 30 giờ trước của IP Tencent → bot', kinds('119.28.103.26') === ['bot/dc:AS132203'] && (int) get_option('adsdefender_lt_db') === 8, kinds('119.28.103.26'));
+ok('nâng cấp DB: dòng 30 giờ trước của IP Tencent → bot', kinds('119.28.103.26') === ['bot/dc:AS132203'] && (int) get_option('adsdefender_lt_db') === ADSDEFENDER_LT_DB_VER, kinds('119.28.103.26'));
 
 // 9e. 1.3.4 — quốc gia khách hàng
 $geoi('177.130.57.54', ['cc' => 'BR', 'city' => 'Santarem', 'as' => 'AS28126 BRISANET']);
@@ -219,6 +219,36 @@ ok('AJAX vị trí IP: dòng của IP Tencent trong log thành bot', kinds('150.
 $o['lt_country'] = ''; update_option('adsdefender_settings', $o); adsdefender_settings(true);
 ok('bỏ chọn quốc gia → nhãn ngoài vùng / proxy trở lại người thật, nhãn datacenter giữ nguyên',
    kinds('177.130.57.54')[0] === 'human/' && kinds('14.169.1.3') === ['human/'] && kinds('172.184.122.193') === ['bot/dc:AS8075'], [kinds('177.130.57.54'), kinds('14.169.1.3')]);
+
+// 9f. 1.3.5 — từ khoá từ referer; gộp chuyển đổi trùng
+$kw = fn($ref) => adsdefender_lt_tracking(home_url('/ve-sinh-may-lanh-dieu-hoa/'), $ref)['keyword'];
+ok('referer google.com/url?q=<URL trang đích> → không có từ khoá', $kw('https://www.google.com/url?q=' . rawurlencode(home_url('/ve-sinh-may-lanh-dieu-hoa/')) . '&sa=t&source=web') === '');
+ok('referer q=//… và q=www.… → không có từ khoá', $kw('https://www.google.com/url?q=//x.vn/a') === '' && $kw('https://www.google.com/url?q=www.x.vn') === '');
+ok('referer google.com/search?q=sửa máy lạnh → có từ khoá', $kw('https://www.google.com/search?q=s%E1%BB%ADa+m%C3%A1y+l%E1%BA%A1nh') === 'sửa máy lạnh', $kw('https://www.google.com/search?q=s%E1%BB%ADa+m%C3%A1y+l%E1%BA%A1nh'));
+ok('referer Cốc Cốc query=… → có từ khoá', $kw('https://coccoc.com/search?query=ve+sinh+may+lanh') === 've sinh may lanh');
+$wpdb->insert($t, ['created_at' => current_time('mysql'), 'ip' => '27.74.138.8', 'kind' => 'human', 'source' => 'google_organic', 'url' => home_url('/a/'),
+                   'keyword' => 'https://dienlanhcholon.com/ve-sinh-may-lanh-dieu-hoa/', 'track' => '{"kws":"search"}']);
+$wpdb->insert($t, ['created_at' => current_time('mysql'), 'ip' => '27.74.138.8', 'kind' => 'human', 'source' => 'internal', 'via' => 1, 'url' => home_url('/b/'),
+                   'keyword' => 'https://dienlanhcholon.com/ve-sinh-may-lanh-dieu-hoa/', 'track' => '{"from":"google_organic","kws":"search"}']);
+$wpdb->insert($t, ['created_at' => current_time('mysql'), 'ip' => '27.74.138.9', 'kind' => 'human', 'source' => 'google_organic', 'url' => home_url('/c/'),
+                   'keyword' => 'sửa máy lạnh', 'track' => '{"kws":"search"}']);
+update_option('adsdefender_lt_db', 8); adsdefender_lt_create_table();
+$kr = $wpdb->get_results("SELECT ip, keyword, track FROM `$t` WHERE ip IN ('27.74.138.8','27.74.138.9') ORDER BY id", ARRAY_A);
+ok('nâng cấp DB 9: từ khoá dạng URL cũ bị xoá (cả "lấy từ referer"), từ khoá thật giữ nguyên',
+   $kr[0]['keyword'] === '' && $kr[0]['track'] === '' && $kr[1]['keyword'] === '' && $kr[1]['track'] === '{"from":"google_organic"}'
+   && $kr[2]['keyword'] === 'sửa máy lạnh' && $kr[2]['track'] === '{"kws":"search"}' && (int) get_option('adsdefender_lt_db') === ADSDEFENDER_LT_DB_VER, $kr);
+
+$IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/451.3.1037362368 Mobile/15E148 Safari/604.1';
+hit('27.74.138.7', $IPH, '/ve-sinh-may-lanh-quan-12/', 200, 'https://www.google.com/');
+$cv = function ($type, $label, $js = true) { $_SERVER['REMOTE_ADDR'] = '27.74.138.7'; return adsdefender_lt_conversion($type, $label, 0, home_url('/ve-sinh-may-lanh-quan-12/'), $js); };
+$a = [$cv('zalo', 'https://zalo.me/0776666047'), $cv('zalo', 'https://zalo.me/0776666047'), $cv('phone', '0818004657')];
+ok('khách bấm Zalo 2 lần + gọi điện → 2 chuyển đổi (Zalo, gọi)', $a === [true, false, true] && cnt("ip='27.74.138.7' AND via=2") === 2, $a);
+$wpdb->query("UPDATE `$t` SET created_at = DATE_SUB(created_at, INTERVAL 31 MINUTE) WHERE ip='27.74.138.7' AND via=2 AND conv='zalo'");
+ok('bấm Zalo lại sau 31 phút → chuyển đổi mới', $cv('zalo', 'https://zalo.me/0776666047') === true && cnt("ip='27.74.138.7' AND via=2 AND conv='zalo'") === 2);
+ok('Zalo số khác trong 30 phút → chuyển đổi riêng', $cv('zalo', 'https://zalo.me/0900000000') === true);
+$f1 = $cv('form', 'Đặt lịch', false);
+$wpdb->query("UPDATE `$t` SET created_at = DATE_SUB(created_at, INTERVAL 2 MINUTE) WHERE ip='27.74.138.7' AND via=2 AND conv='form'");
+ok('form (máy chủ ghi) gửi lại sau 2 phút → vẫn tính (chỉ gộp trong 60 giây)', $f1 && $cv('form', 'Đặt lịch', false) === true && cnt("ip='27.74.138.7' AND conv='form'") === 2);
 
 // 10. Click ảo: bot UA cũ click quảng cáo → khoá; multi-ua → chỉ ghi nhãn, không khoá
 $gclid = 'Cj0KCQiA' . str_repeat('x', 60);
