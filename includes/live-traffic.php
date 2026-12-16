@@ -349,7 +349,10 @@ function adsdefender_lt_old_ua(string $ua): string
  */
 function adsdefender_lt_dc_from_geo($d): string
 {
-    if (!is_array($d) || empty($d['hosting'])) return '';
+    if (!is_array($d)) return '';
+    // Cache tra trước khi danh sách ASN được bổ sung → xét lại theo AS
+    if (empty($d['hosting']) && function_exists('adsdefender_geo_is_hosting_as')) $d['hosting'] = adsdefender_geo_is_hosting_as((string) ($d['as'] ?? ''));
+    if (empty($d['hosting'])) return '';
     $asn = preg_match('/^AS(\d+)/i', (string) ($d['as'] ?? ''), $m) ? (int) $m[1] : 0;
     if (in_array($asn, [13335, 209242, 54113, 20940, 16625, 36183], true)) return '';
     return 'dc' . ($asn ? ':AS' . $asn : '');
@@ -397,9 +400,27 @@ function adsdefender_lt_dc_pending_ips(int $limit = 15): array
     return array_values(array_filter((array) $ips, fn($ip) => adsdefender_geo_public_ip((string) $ip)));
 }
 
-// Mỗi 30 phút tra tối đa 15 IP mới (≈ 720 / ngày, trong hạn mức miễn phí của nguồn tra vị trí IP)
+/** IP "người thật" (35 phút qua) ĐÃ có vị trí IP trong cache → [ip => data] để xét lại nhãn datacenter */
+function adsdefender_lt_dc_cached_ips(int $limit = 200): array
+{
+    if (!defined('ADSDEFENDER_GEO_TABLE')) return [];
+    global $wpdb;
+    $suppress = $wpdb->suppress_errors(true);
+    $rows = $wpdb->get_results($wpdb->prepare(
+        "SELECT g.ip, g.data FROM `{$wpdb->prefix}" . ADSDEFENDER_GEO_TABLE . "` g
+         JOIN (SELECT DISTINCT ip FROM `{$wpdb->prefix}" . ADSDEFENDER_TRAFFIC_TABLE . "` WHERE created_at >= %s AND kind = 'human' AND via < 2) l ON l.ip = g.ip
+         LIMIT %d", date('Y-m-d H:i:s', current_time('timestamp') - 35 * MINUTE_IN_SECONDS), $limit), ARRAY_A);
+    $wpdb->suppress_errors($suppress);
+    $out = [];
+    foreach ((array) $rows as $r) $out[$r['ip']] = json_decode((string) $r['data'], true);
+    return $out;
+}
+
+// Mỗi 30 phút: xét lại IP đã có vị trí (cache cũ / danh sách ASN mới), rồi tra tối đa 15 IP mới
+// (≈ 720 / ngày, trong hạn mức miễn phí của nguồn tra vị trí IP)
 add_action(ADSDEFENDER_CRON_HOOK, function () {
     if (!adsdefender_lt_opts()['enabled'] || !function_exists('adsdefender_geo_get') || !adsdefender_geo_enabled()) return;
+    foreach (adsdefender_lt_dc_cached_ips() as $ip => $d) adsdefender_lt_dc_relabel((string) $ip, $d);
     if ($ips = adsdefender_lt_dc_pending_ips()) adsdefender_geo_get($ips);
 }, 30);
 
@@ -411,6 +432,9 @@ add_action(ADSDEFENDER_CRON_HOOK, function () {
  *   multi-ua — một IP dùng ≥ 5 trình duyệt khác nhau trong 10 phút (bot đổi UA mỗi request)
  *   scan-404 — ≥ 5 lỗi 404 trong 10 phút cùng IP và trình duyệt (dò thư mục chậm: /wordpress, /old…)
  *   feed-ip  — cùng IP và trình duyệt vừa đọc RSS / feed (trình đọc tin, không phải người xem)
+ * Nhớ 24 giờ: cùng IP VÀ cùng trình duyệt đã bị gắn bot theo hành vi trong 24 giờ qua → vẫn là bot
+ * (crawler quay lại lấy từng đợt 3–4 trang, mỗi đợt không chạm ngưỡng nào). Khách thật chung IP
+ * nhà mạng dùng trình duyệt khác nên không bị kéo theo; multi-ua không được nhớ vì lý do đó.
  * Trả về ghi chú, hoặc '' nếu bình thường.
  */
 function adsdefender_lt_behavior(string $ip, string $ua, string $table, int $status = 200): string
@@ -430,6 +454,11 @@ function adsdefender_lt_behavior(string $ip, string $ua, string $table, int $sta
     if ((int) $r['fast'] + 1 >= 10) return 'fast';
     if ((int) $r['e404'] + ($status === 404 ? 1 : 0) >= 5) return 'scan-404';
     if ((int) $r['uas'] >= 5) return 'multi-ua';
+    $prev = $wpdb->get_var($wpdb->prepare(
+        "SELECT note FROM `{$table}` WHERE ip = %s AND user_agent = %s AND kind = 'bot'
+           AND note IN ('fast','scan-404','probe','probe-ip','feed','feed-ip') AND created_at >= %s ORDER BY id DESC LIMIT 1",
+        $ip, $ua, date('Y-m-d H:i:s', $now - DAY_IN_SECONDS)));
+    if (is_string($prev) && $prev !== '') return $prev === 'probe' ? 'probe-ip' : ($prev === 'feed' ? 'feed-ip' : $prev);
     return '';
 }
 

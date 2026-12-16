@@ -1,6 +1,12 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.3   BAT CRAWLER QUAY LAI THEO DOT NHO
+         - Nho bot 24 gio: cung IP + trinh duyet da bi gan bot theo hanh vi (quet nhanh, do
+           file, 404, RSS) thi cac luot quay lai trong 24 gio van la bot
+         - Bo sung ASN datacenter: Google Cloud AS43515, AWS, DigitalOcean, Scaleway, LeaseWeb,
+           IBM, GoDaddy, Hostinger, IONOS...; nhan them theo ten nha mang (hosting, server, VPS...)
+         - Ap dung cho ca IP da tra vi tri truoc day (cache 30 ngay); cron gan lai luot cu
  1.3.2   LIVE TRAFFIC PHAN BIET BOT / KHACH CHINH XAC HON
          - Tai truoc (Chrome qua proxy Google, WordPress speculative loading) thanh loai
            "Tai truoc": khong tinh la khach, luot vao, nguon Google, chien dich. Khi khach

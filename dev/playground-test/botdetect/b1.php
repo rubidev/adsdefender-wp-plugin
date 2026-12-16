@@ -142,6 +142,36 @@ adsdefender_lt_dc_relabel('20.204.152.247', ['as' => 'AS8075 Microsoft', 'hostin
 ok('tra xong IP Azure → các lượt trước thành bot/dc:AS8075', kinds('20.204.152.247') === ['bot/dc:AS8075', 'bot/dc:AS8075'], kinds('20.204.152.247'));
 adsdefender_lt_dc_relabel('14.161.22.34', ['as' => 'AS45899 VNPT']);
 
+// 9b. 1.3.3 — AS43515 (Google Cloud us-central1, IP2Location không có cờ hosting), tên nhà mạng
+$wpdb->insert($g, ['ip' => '35.209.216.167', 'data' => json_encode(['cc' => 'US', 'city' => 'Council Bluffs', 'as' => 'AS43515 Google Ireland Limited']), 'fetched_at' => current_time('mysql')]);
+$wpdb->insert($g, ['ip' => '45.32.10.20', 'data' => json_encode(['cc' => 'SG', 'as' => 'AS99999 Example Cloud Hosting Ltd']), 'fetched_at' => current_time('mysql')]);
+$wpdb->insert($g, ['ip' => '27.72.1.2', 'data' => json_encode(['cc' => 'VN', 'as' => 'AS7552 Viettel Group']), 'fetched_at' => current_time('mysql')]);
+$wpdb->insert($g, ['ip' => '136.52.1.2', 'data' => json_encode(['cc' => 'US', 'as' => 'AS16591 Google Fiber Inc.']), 'fetched_at' => current_time('mysql')]);
+$r = hit('35.209.216.167', $C131, '/cach-xu-ly-loi-a6/');
+ok('crawler 35.209.216.167 (AS43515, cache không có cờ hosting) → bot/dc:AS43515', $r['kind'] . '/' . $r['note'] === 'bot/dc:AS43515', $r['kind'] . '/' . $r['note']);
+$r = hit('45.32.10.20', $C131, '/');
+ok('tên nhà mạng "…Hosting…" → bot/dc', $r['kind'] . '/' . $r['note'] === 'bot/dc:AS99999', $r['kind'] . '/' . $r['note']);
+$r = hit('27.72.1.2', $CH, '/'); $r2 = hit('136.52.1.2', $CH, '/');
+ok('Viettel, Google Fiber (mạng nhà dân) → người thật', $r['kind'] === 'human' && $r2['kind'] === 'human', [$r['note'], $r2['note']]);
+$gd = adsdefender_geo_get(['35.209.216.167']);
+ok('cờ datacenter hiển thị cho IP trong cache cũ', !empty($gd['35.209.216.167']['hosting']), $gd);
+// cron xét lại: dòng người thật cũ của IP datacenter (ghi trước khi có danh sách mới)
+$wpdb->insert($t, ['created_at' => current_time('mysql'), 'ip' => '35.209.216.167', 'kind' => 'human', 'note' => '', 'url' => home_url('/cu/'), 'user_agent' => $C131]);
+do_action(ADSDEFENDER_CRON_HOOK);
+ok('cron gắn lại dòng cũ của IP datacenter trong cache', cnt("ip='35.209.216.167' AND kind='human'") === 0, kinds('35.209.216.167'));
+
+// 9c. 1.3.3 — nhớ bot 24 giờ: crawler quay lại sau 14 phút với 3 trang → vẫn bot; trình duyệt khác cùng IP → người thật
+$wpdb->insert($t, ['created_at' => date('Y-m-d H:i:s', current_time('timestamp') - 14 * 60), 'ip' => '34.1.2.3', 'kind' => 'bot', 'note' => 'fast', 'url' => home_url('/x/'), 'user_agent' => $C131]);
+$wpdb->insert($t, ['created_at' => date('Y-m-d H:i:s', current_time('timestamp') - 3 * 3600), 'ip' => '34.1.2.4', 'kind' => 'bot', 'note' => 'probe', 'url' => home_url('/a.php'), 'user_agent' => $C131]);
+$wpdb->insert($t, ['created_at' => date('Y-m-d H:i:s', current_time('timestamp') - 25 * 3600), 'ip' => '34.1.2.5', 'kind' => 'bot', 'note' => 'fast', 'url' => home_url('/x/'), 'user_agent' => $C131]);
+$wpdb->insert($t, ['created_at' => date('Y-m-d H:i:s', current_time('timestamp') - 3600), 'ip' => '34.1.2.6', 'kind' => 'bot', 'note' => 'multi-ua', 'url' => home_url('/x/'), 'user_agent' => $C131]);
+$a = []; foreach (['/b1/', '/b2/', '/b3/'] as $p) $a[] = hit('34.1.2.3', $C131, $p)['note'];
+ok('quay lại sau 14 phút, 3 trang → bot/fast', $a === ['fast', 'fast', 'fast'], $a);
+ok('cùng IP, trình duyệt khác → người thật', hit('34.1.2.3', $CH, '/c/')['kind'] === 'human');
+ok('IP dò file 3 giờ trước → bot/probe-ip', hit('34.1.2.4', $C131, '/')['note'] === 'probe-ip');
+ok('bot hơn 24 giờ trước → người thật', hit('34.1.2.5', $C131, '/')['kind'] === 'human');
+ok('multi-ua không được nhớ → người thật', hit('34.1.2.6', $C131, '/')['kind'] === 'human');
+
 // 10. Click ảo: bot UA cũ click quảng cáo → khoá; multi-ua → chỉ ghi nhãn, không khoá
 $gclid = 'Cj0KCQiA' . str_repeat('x', 60);
 $r = hit('116.103.133.9', 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/48.0.2564.116 Safari/537.36', '/?gclid=' . $gclid . '1', 200, 'https://www.google.com/');
