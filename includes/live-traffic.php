@@ -21,7 +21,7 @@
 if (!defined('ABSPATH')) exit;
 
 define('ADSDEFENDER_TRAFFIC_TABLE', 'adsdefender_traffic');
-define('ADSDEFENDER_LT_DB_VER', 8);   // 2: campaign / keyword / track / via — 3: click_hash / click_flag — 4: conv* — 5: fraud
+define('ADSDEFENDER_LT_DB_VER', 9);   // 2: campaign / keyword / track / via — 3: click_hash / click_flag — 4: conv* — 5: fraud
 
 function adsdefender_lt_opts(): array
 {
@@ -89,6 +89,9 @@ function adsdefender_lt_create_table(): void
     $wpdb->query("UPDATE `{$table}` SET kind = 'prefetch' WHERE kind = 'human' AND note LIKE 'prefetch%'");
     // 8: lượt "người thật" của IP đã tra vị trí trước khi có nhãn datacenter / ngoài vùng → gắn lại
     adsdefender_lt_geo_relabel_all();
+    // 9: "từ khoá" là URL trang đích (link google.com/url?q=… của ứng dụng Google) → bỏ
+    $wpdb->query("UPDATE `{$table}` SET keyword = '', track = REPLACE(REPLACE(track, ',\"kws\":\"search\"', ''), '{\"kws\":\"search\"}', '')
+                  WHERE keyword LIKE 'http%' OR keyword LIKE '//%' OR keyword LIKE 'www.%'");
     update_option('adsdefender_lt_db', ADSDEFENDER_LT_DB_VER, false);
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $lock));
 }
@@ -219,7 +222,11 @@ function adsdefender_lt_tracking(string $url, string $referer): array
         if (preg_match('/(bing|coccoc|yahoo|duckduckgo|yandex|baidu|ecosia|google)\./', $rh)) {
             parse_str((string) parse_url($referer, PHP_URL_QUERY), $rq);
             foreach (['q', 'p', 'text', 'wd', 'query'] as $k) {
-                if (isset($rq[$k]) && ($v = adsdefender_lt_clean_param($rq[$k], 150)) !== '') { $kw = $v; $kwsrc = 'search'; break; }
+                // google.com/url?q=<trang đích> (bấm kết quả trong ứng dụng Google / Gmail): q là URL,
+                // không phải từ khoá — Google không gửi từ khoá của kết quả tự nhiên
+                if (isset($rq[$k]) && ($v = adsdefender_lt_clean_param($rq[$k], 150)) !== '' && !preg_match('#^(https?:)?//|^www\.#i', $v)) {
+                    $kw = $v; $kwsrc = 'search'; break;
+                }
             }
         }
     }
@@ -962,9 +969,12 @@ function adsdefender_lt_conversion(string $type, string $label = '', float $valu
     $suppress = $wpdb->suppress_errors(true);
     $done = function ($r) use ($wpdb, $suppress) { $wpdb->suppress_errors($suppress); return $r; };
 
+    // Cùng kênh, cùng số / địa chỉ: bấm gọi / Zalo do trình duyệt báo (khách bấm lại vì app chưa mở,
+    // quay lại trang bấm lần nữa) gộp trong 30 phút = 1 khách liên hệ; ghi phía máy chủ (form, đơn hàng)
+    // chỉ gộp trong 60 giây (gửi trùng), vì 2 lần gửi cách xa là 2 yêu cầu thật
     $dup = (int) $wpdb->get_var($wpdb->prepare(
         "SELECT COUNT(*) FROM `{$table}` WHERE ip = %s AND via = 2 AND created_at >= %s AND conv = %s AND conv_label = %s",
-        $ip, date('Y-m-d H:i:s', $now - 60), $type, $label));
+        $ip, date('Y-m-d H:i:s', $now - ($need_visit ? 30 * MINUTE_IN_SECONDS : 60)), $type, $label));
     if ($dup > 0) return $done(false);
     $hour = (int) $wpdb->get_var($wpdb->prepare(
         "SELECT COUNT(*) FROM `{$table}` WHERE ip = %s AND via = 2 AND created_at >= %s", $ip, date('Y-m-d H:i:s', $now - HOUR_IN_SECONDS)));

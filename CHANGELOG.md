@@ -1,6 +1,12 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.5   TU KHOA & CHUYEN DOI LIVE TRAFFIC CHINH XAC HON
+         - Sua "Tu khoa" hien URL trang dich khi khach bam ket qua trong ung dung Google
+           (link google.com/url?q=...). Xoa cac tu khoa dang URL da ghi
+         - Bam goi / Zalo / Messenger... cung kenh, cung so trong 30 phut tinh 1 chuyen doi
+           (truoc 60 giay). Goi va Zalo van la 2 chuyen doi rieng; form / don hang giu 60 giay
+         - Khong anh huong chan click ao
  1.3.4   NHAN BOT THEO VI TRI IP: DATACENTER, NGOAI VUNG KHACH HANG, PROXY
          - Cai dat moi Live Traffic → "Khach hang o": chon Viet Nam thi IP nuoc khac va IP
            proxy / VPN duoc gan Bot (bot proxy nha dan nuoc ngoai). Chi la nhan, khong chan IP,
