@@ -159,7 +159,7 @@ function adsdefender_geo_get(array $ips): array
                 'data'       => substr((string) wp_json_encode($d, JSON_UNESCAPED_UNICODE), 0, 500),
                 'fetched_at' => current_time('mysql'),
             ]);
-            if (function_exists('adsdefender_lt_dc_relabel')) adsdefender_lt_dc_relabel($ip, $d);
+            if (function_exists('adsdefender_lt_geo_relabel')) adsdefender_lt_geo_relabel($ip, $d);
         }
         // Dọn cache hết hạn thỉnh thoảng
         if (mt_rand(1, 50) === 1) {
@@ -313,8 +313,19 @@ add_action('wp_ajax_adsdefender_geo', function () {
     if (!adsdefender_geo_enabled()) wp_send_json_success(['off' => 1, 'geo' => (object) []]);
 
     $ips = isset($_POST['ips']) ? (array) wp_unslash($_POST['ips']) : [];
+    $geo = adsdefender_geo_get(array_map('sanitize_text_field', $ips));
+    // Nhãn Live Traffic theo vị trí (datacenter / ngoài vùng / proxy): sửa luôn trong log và báo
+    // cho bảng đang mở đổi nhãn ngay, không cần tải lại trang
+    if (function_exists('adsdefender_lt_geo_note')) {
+        foreach ($geo as $ip => &$d) {
+            if (($n = adsdefender_lt_geo_note($d)) === '') continue;
+            $d['lt'] = $n;
+            adsdefender_lt_geo_relabel((string) $ip, $d);
+        }
+        unset($d);
+    }
     wp_send_json_success([
-        'geo'  => (object) adsdefender_geo_get(array_map('sanitize_text_field', $ips)),
+        'geo'  => (object) $geo,
         'wait' => (bool) get_transient('adsdefender_geo_wait'),
     ]);
 });

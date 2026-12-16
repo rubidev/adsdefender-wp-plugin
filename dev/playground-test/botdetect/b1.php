@@ -138,9 +138,9 @@ ok('IP VNPT → người thật', $r['kind'] === 'human', $r['kind'] . '/' . $r[
 hit('20.204.152.247', $C131, '/a/'); hit('20.204.152.247', $C131, '/b/');
 $pend = adsdefender_lt_dc_pending_ips(50);
 ok('cron: IP mới chưa tra vị trí được đưa vào hàng chờ, IP đã tra thì không', in_array('20.204.152.247', $pend, true) && !in_array('14.161.22.33', $pend, true), $pend);
-adsdefender_lt_dc_relabel('20.204.152.247', ['as' => 'AS8075 Microsoft', 'hosting' => 1]);
+adsdefender_lt_geo_relabel('20.204.152.247', ['as' => 'AS8075 Microsoft', 'hosting' => 1]);
 ok('tra xong IP Azure → các lượt trước thành bot/dc:AS8075', kinds('20.204.152.247') === ['bot/dc:AS8075', 'bot/dc:AS8075'], kinds('20.204.152.247'));
-adsdefender_lt_dc_relabel('14.161.22.34', ['as' => 'AS45899 VNPT']);
+adsdefender_lt_geo_relabel('14.161.22.34', ['as' => 'AS45899 VNPT']);
 
 // 9b. 1.3.3 — AS43515 (Google Cloud us-central1, IP2Location không có cờ hosting), tên nhà mạng
 $wpdb->insert($g, ['ip' => '35.209.216.167', 'data' => json_encode(['cc' => 'US', 'city' => 'Council Bluffs', 'as' => 'AS43515 Google Ireland Limited']), 'fetched_at' => current_time('mysql')]);
@@ -172,6 +172,54 @@ ok('IP dò file 3 giờ trước → bot/probe-ip', hit('34.1.2.4', $C131, '/')[
 ok('bot hơn 24 giờ trước → người thật', hit('34.1.2.5', $C131, '/')['kind'] === 'human');
 ok('multi-ua không được nhớ → người thật', hit('34.1.2.6', $C131, '/')['kind'] === 'human');
 
+// 9d. 1.3.4 — dòng cũ (ghi trước khi cập nhật) của IP đã tra vị trí; cron xét 24 giờ; nâng cấp DB 8
+$geoi = function ($ip, $d) use ($wpdb, $g) { $wpdb->replace($g, ['ip' => $ip, 'data' => json_encode($d), 'fetched_at' => current_time('mysql')]); };
+$old = function ($ip, $h, $ua = null) use ($wpdb, $t, $C131) { $wpdb->insert($t, ['created_at' => date('Y-m-d H:i:s', current_time('timestamp') - (int) ($h * 3600)), 'ip' => $ip, 'kind' => 'human', 'note' => '', 'url' => home_url('/'), 'user_agent' => $ua ?? $C131]); };
+$geoi('172.184.122.193', ['cc' => 'DK', 'city' => 'Copenhagen', 'as' => 'AS8075 Microsoft Corporation', 'hosting' => 1]);
+$geoi('43.130.72.177', ['cc' => 'US', 'city' => 'Ashburn', 'as' => 'AS132203 Tencent Building, Kejizhongyi Avenue']);
+$old('172.184.122.193', 1.0); $old('43.130.72.177', 5);
+do_action(ADSDEFENDER_CRON_HOOK);
+ok('cron: dòng 1 giờ / 5 giờ trước của IP Azure, Tencent (đã tra vị trí) → bot', kinds('172.184.122.193') === ['bot/dc:AS8075'] && kinds('43.130.72.177') === ['bot/dc:AS132203'], [kinds('172.184.122.193'), kinds('43.130.72.177')]);
+$geoi('119.28.103.26', ['cc' => 'SG', 'as' => 'AS132203 Tencent']); $old('119.28.103.26', 30);
+update_option('adsdefender_lt_db', 7); adsdefender_lt_create_table();
+ok('nâng cấp DB 8: dòng 30 giờ trước của IP Tencent → bot', kinds('119.28.103.26') === ['bot/dc:AS132203'] && (int) get_option('adsdefender_lt_db') === 8, kinds('119.28.103.26'));
+
+// 9e. 1.3.4 — quốc gia khách hàng
+$geoi('177.130.57.54', ['cc' => 'BR', 'city' => 'Santarem', 'as' => 'AS28126 BRISANET']);
+$geoi('187.175.46.38', ['cc' => 'MX', 'city' => 'Cancun', 'as' => 'AS8151 UNINET']);
+$geoi('14.169.1.2', ['cc' => 'VN', 'city' => 'Ho Chi Minh City', 'as' => 'AS45899 VNPT']);
+$geoi('14.169.1.3', ['cc' => 'VN', 'as' => 'AS45899 VNPT', 'proxy' => 1]);
+$geoi('104.28.205.111', ['cc' => 'VN', 'as' => 'AS13335 Cloudflare', 'hosting' => 1, 'proxy' => 1]);
+foreach (['177.130.57.54', '187.175.46.38', '14.169.1.2', '14.169.1.3', '104.28.205.111'] as $ip) $old($ip, 2, $CH);
+do_action(ADSDEFENDER_CRON_HOOK);
+ok('chưa chọn quốc gia: Brazil, Mexico, proxy VN → vẫn người thật', cnt("ip IN ('177.130.57.54','187.175.46.38','14.169.1.3') AND kind='human'") === 3);
+$o = get_option('adsdefender_settings'); $o['lt_country'] = 'VN'; update_option('adsdefender_settings', $o); adsdefender_settings(true);
+ok('chọn Việt Nam: dòng cũ Brazil, Mexico → bot/nn:BR, nn:MX', kinds('177.130.57.54') === ['bot/nn:BR'] && kinds('187.175.46.38') === ['bot/nn:MX'], [kinds('177.130.57.54'), kinds('187.175.46.38')]);
+ok('chọn Việt Nam: IP VNPT → người thật; VNPT có cờ proxy → bot/proxy; Cloudflare WARP ở VN → người thật',
+   kinds('14.169.1.2') === ['human/'] && kinds('14.169.1.3') === ['bot/proxy'] && kinds('104.28.205.111') === ['human/'], [kinds('14.169.1.2'), kinds('14.169.1.3'), kinds('104.28.205.111')]);
+$r = hit('177.130.57.54', $CH, '/chuyen-muc/may-lanh/');
+ok('lượt mới từ IP Brazil đã tra → bot/nn:BR', $r['kind'] . '/' . $r['note'] === 'bot/nn:BR', $r['kind'] . '/' . $r['note']);
+$r = hit('187.175.46.38', $CH, '/?gclid=Cj0KCQiA' . str_repeat('z', 60), 200, 'https://www.google.com/');
+ok('click QC từ IP ngoài vùng → nhãn bot, không khoá', $r['note'] === 'nn:MX' && $r['fraud'] === '', $r['kind'] . '/' . $r['note'] . ' fraud=' . $r['fraud']);
+$wl = $wpdb->prefix . ADSDEFENDER_LOCKOUT_TABLE;
+ok('IP ngoài vùng không bị khoá', !(int) $wpdb->get_var("SELECT COUNT(*) FROM `$wl` WHERE ip='187.175.46.38'"));
+
+// Trang quản trị tra vị trí (AJAX) → trả nhãn để bảng đổi ngay + sửa log
+$geoi('150.109.10.41', ['cc' => 'SG', 'city' => 'Singapore', 'as' => 'AS132203 Tencent', 'hosting' => 1]);
+$old('150.109.10.41', 0.1);
+wp_set_current_user(1);
+$_POST = $_REQUEST = ['action' => 'adsdefender_geo', 'nonce' => wp_create_nonce('adsdefender_geo'), 'ips' => ['150.109.10.41', '14.169.1.2', '182.10.68.39']];
+add_filter('wp_doing_ajax', '__return_true');
+add_filter('wp_die_ajax_handler', fn() => function () { throw new Exception('done'); });
+ob_start(); try { do_action('wp_ajax_adsdefender_geo'); } catch (Exception $e) {} $js = json_decode(ob_get_clean(), true);
+remove_all_filters('wp_doing_ajax'); remove_all_filters('wp_die_ajax_handler'); wp_set_current_user(0);
+ok('AJAX vị trí IP: trả nhãn dc cho IP Tencent, không nhãn cho IP VN', ($js['data']['geo']['150.109.10.41']['lt'] ?? '') === 'dc:AS132203' && !isset($js['data']['geo']['14.169.1.2']['lt']), $js['data']['geo'] ?? $js);
+ok('AJAX vị trí IP: dòng của IP Tencent trong log thành bot', kinds('150.109.10.41') === ['bot/dc:AS132203'], kinds('150.109.10.41'));
+
+$o['lt_country'] = ''; update_option('adsdefender_settings', $o); adsdefender_settings(true);
+ok('bỏ chọn quốc gia → nhãn ngoài vùng / proxy trở lại người thật, nhãn datacenter giữ nguyên',
+   kinds('177.130.57.54')[0] === 'human/' && kinds('14.169.1.3') === ['human/'] && kinds('172.184.122.193') === ['bot/dc:AS8075'], [kinds('177.130.57.54'), kinds('14.169.1.3')]);
+
 // 10. Click ảo: bot UA cũ click quảng cáo → khoá; multi-ua → chỉ ghi nhãn, không khoá
 $gclid = 'Cj0KCQiA' . str_repeat('x', 60);
 $r = hit('116.103.133.9', 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/48.0.2564.116 Safari/537.36', '/?gclid=' . $gclid . '1', 200, 'https://www.google.com/');
@@ -199,7 +247,7 @@ ok('4 lần 404 trang thường → không khoá', $locked('42.113.248.100') ===
 $wpdb->insert($t, ['created_at' => current_time('mysql'), 'ip' => '193.186.4.135', 'kind' => 'human', 'note' => 'prefetch-proxy', 'url' => home_url('/x/'), 'source' => 'google_organic']);
 update_option('adsdefender_lt_db', 6);
 adsdefender_lt_create_table();
-ok('nâng cấp DB 7: dòng tải trước cũ → kind prefetch', kinds('193.186.4.135') === ['prefetch/prefetch-proxy'] && (int) get_option('adsdefender_lt_db') === 7, kinds('193.186.4.135'));
+ok('nâng cấp DB: dòng tải trước cũ → kind prefetch', kinds('193.186.4.135') === ['prefetch/prefetch-proxy'] && (int) get_option('adsdefender_lt_db') === ADSDEFENDER_LT_DB_VER, kinds('193.186.4.135'));
 
 // 13. Script cuối trang có báo "đã mở trang tải trước"
 ob_start(); do_action('wp_footer'); $f = ob_get_clean();

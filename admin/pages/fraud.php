@@ -1201,6 +1201,15 @@ function adsdefender_fraud_tab_live(): void
         <span style="margin-left:18px;font-size:13px">Giữ
             <input type="number" name="adsdefender_settings[lt_hours]" value="<?php echo (int) $o['hours']; ?>" min="1" max="720" style="width:64px"> giờ, tối đa
             <input type="number" name="adsdefender_settings[lt_max_rows]" value="<?php echo (int) $o['max_rows']; ?>" min="1000" max="200000" step="1000" style="width:90px"> dòng</span>
+        <p style="margin:8px 0 0;font-size:13px"><label>Khách hàng ở
+            <select name="adsdefender_settings[lt_country]">
+                <option value="" <?php selected($o['country'], ''); ?>>Mọi quốc gia</option>
+                <option value="VN" <?php selected($o['country'], 'VN'); ?>>Việt Nam</option>
+                <?php if ($o['country'] !== '' && $o['country'] !== 'VN'): ?><option value="<?php echo esc_attr($o['country']); ?>" selected><?php echo esc_html($o['country']); ?></option><?php endif; ?>
+            </select></label>
+            <span class="description">Chọn Việt Nam nếu khách hàng chỉ ở trong nước: IP ở nước khác và IP proxy / VPN được gắn
+                <b>Bot</b> (bot dùng proxy nhà dân nước ngoài không lộ dấu hiệu nào khác). Chỉ là nhãn để thống kê đúng —
+                không chặn IP, không tính click ảo. Nhãn có sau khi IP được tra vị trí (khi mở trang này, hoặc tự tra dần mỗi 30 phút).</span></p>
         <p class="description" style="margin:6px 0 0">Mỗi lượt xem trang thêm 1 dòng vào database (không ghi file tĩnh, wp-admin, AJAX, cron). Site nhiều traffic nên để thời gian giữ ngắn.</p>
 
         <?php adsdefender_settings_form_close('Lưu'); ?>
@@ -1350,7 +1359,25 @@ function adsdefender_fraud_tab_live(): void
                     feed: 'Đọc RSS / feed — trình đọc tin, không phải người xem trang', 'feed-ip': 'Bot: cùng IP và trình duyệt vừa đọc RSS / feed',
                     'scan-404': 'Bot: từ 5 lỗi 404 trong 10 phút (dò thư mục)',
                     'old-ua': 'Bot: trình duyệt quá cũ (Chrome < 90 / Firefox < 80), người thật không còn dùng'};
-        function noteText(n) { return NOTE[n] || (/^dc(:|$)/.test(n) ? 'IP trung tâm dữ liệu / cloud' + (n.length > 3 ? ' (' + n.slice(3) + ')' : '') : n); }
+        NOTE.proxy = 'IP proxy / VPN / Tor (theo dữ liệu vị trí IP)';
+        function noteText(n) {
+            if (NOTE[n]) return NOTE[n];
+            if (/^dc(:|$)/.test(n)) return 'IP trung tâm dữ liệu / cloud' + (n.length > 3 ? ' (' + n.slice(3) + ')' : '');
+            if (/^nn:/.test(n)) return 'Ngoài vùng khách hàng (' + n.slice(3) + ')';
+            return n;
+        }
+        // Vị trí IP vừa tra ra datacenter / ngoài vùng / proxy → đổi nhãn các dòng đang hiện (log đã được sửa phía máy chủ)
+        document.addEventListener('adsgeo', function (e) {
+            var geo = e.detail || {};
+            Object.keys(geo).forEach(function (ip) {
+                var n = geo[ip] && geo[ip].lt; if (!n) return;
+                document.querySelectorAll('#lt-body .ads-geo[data-ip]').forEach(function (el) {
+                    if (el.getAttribute('data-ip') !== ip) return;
+                    var b = el.closest('tr') && el.closest('tr').querySelector('.lt-k.human');
+                    if (b) { b.className = 'lt-k bot'; b.textContent = KIND.bot; b.title = noteText(n); }
+                });
+            });
+        });
         var SRC = {google_ads: 'Google Ads', google_organic: 'Google', meta_ads: 'Meta Ads', tiktok_ads: 'TikTok Ads', ads: 'Quảng cáo',
                    organic: 'Tìm kiếm', social: 'Mạng xã hội', referral: 'Website khác', direct: 'Trực tiếp', internal: 'Nội bộ'};
         var body = document.getElementById('lt-body');

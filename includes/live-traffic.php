@@ -21,7 +21,7 @@
 if (!defined('ABSPATH')) exit;
 
 define('ADSDEFENDER_TRAFFIC_TABLE', 'adsdefender_traffic');
-define('ADSDEFENDER_LT_DB_VER', 7);   // 2: campaign / keyword / track / via — 3: click_hash / click_flag — 4: conv* — 5: fraud
+define('ADSDEFENDER_LT_DB_VER', 8);   // 2: campaign / keyword / track / via — 3: click_hash / click_flag — 4: conv* — 5: fraud
 
 function adsdefender_lt_opts(): array
 {
@@ -31,6 +31,8 @@ function adsdefender_lt_opts(): array
         'skip_admins' => !array_key_exists('lt_skip_admins', $o) || !empty($o['lt_skip_admins']),
         'hours'       => max(1, min(720, (int) ($o['lt_hours'] ?? 24))),
         'max_rows'    => max(1000, min(200000, (int) ($o['lt_max_rows'] ?? 20000))),
+        // Quốc gia của khách hàng ('' = mọi nơi): IP nước khác / proxy được gắn bot (chỉ nhãn, không khoá)
+        'country'     => preg_match('/^[A-Z]{2}$/', (string) ($o['lt_country'] ?? '')) ? (string) $o['lt_country'] : '',
     ];
 }
 
@@ -85,6 +87,8 @@ function adsdefender_lt_create_table(): void
     ) {$charset};");
     // 7: lượt tải trước thành loại riêng 'prefetch' (trước là 'human' + ghi chú prefetch…)
     $wpdb->query("UPDATE `{$table}` SET kind = 'prefetch' WHERE kind = 'human' AND note LIKE 'prefetch%'");
+    // 8: lượt "người thật" của IP đã tra vị trí trước khi có nhãn datacenter / ngoài vùng → gắn lại
+    adsdefender_lt_geo_relabel_all();
     update_option('adsdefender_lt_db', ADSDEFENDER_LT_DB_VER, false);
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", $lock));
 }
@@ -324,8 +328,8 @@ function adsdefender_lt_kind(string $ip, string $ua, int $status, ?string $path 
     if ($status === 404 && adsdefender_is_probe_path($path)) return ['bot', 'probe'];
     // RSS / feed: trình đọc tin lấy bài, không phải người xem trang
     if (preg_match('#/(feed|rss2?|rdf|atom)/?$#', $path)) return ['bot', 'feed'];
-    // IP trung tâm dữ liệu / cloud (theo cache vị trí IP — không tra mạng lúc khách vào)
-    if (($dc = adsdefender_lt_dc_note($ip)) !== '') return ['bot', $dc];
+    // IP trung tâm dữ liệu / cloud, ngoài vùng khách hàng, proxy (theo cache vị trí IP — không tra mạng lúc khách vào)
+    if (($dc = adsdefender_lt_geo_note_ip($ip)) !== '') return ['bot', $dc];
     return ['human', ''];
 }
 
@@ -343,23 +347,32 @@ function adsdefender_lt_old_ua(string $ua): string
 }
 
 /**
- * Nhãn datacenter từ dữ liệu vị trí IP (cờ hosting) → 'dc:AS…', người thật → ''.
- * Bỏ qua VPN miễn phí người thật hay dùng: Cloudflare WARP (1.1.1.1), iCloud Private Relay
- * (Cloudflare / Fastly / Akamai).
+ * Nhãn bot từ dữ liệu vị trí IP, người thật → '':
+ *   dc:AS…  — datacenter / cloud (cờ hosting, hoặc ASN / tên nhà mạng)
+ *   proxy   — proxy / VPN / Tor          } chỉ khi đã chọn quốc gia khách hàng (Live Traffic → Cài đặt):
+ *   nn:XX   — IP ở nước khác             } bot proxy dân cư nước ngoài không lộ dấu hiệu nào khác
+ * Bỏ qua VPN miễn phí người thật hay dùng (Cloudflare WARP, iCloud Private Relay) khi xét dc / proxy;
+ * các dịch vụ này ra Internet ở gần khách nên vẫn xét quốc gia.
  */
-function adsdefender_lt_dc_from_geo($d): string
+function adsdefender_lt_geo_note($d): string
 {
-    if (!is_array($d)) return '';
+    if (!is_array($d) || !empty($d['local']) || !empty($d['err'])) return '';
+    $asn = preg_match('/^AS(\d+)/i', (string) ($d['as'] ?? ''), $m) ? (int) $m[1] : 0;
+    $vpn = in_array($asn, [13335, 209242, 54113, 20940, 16625, 36183], true);
     // Cache tra trước khi danh sách ASN được bổ sung → xét lại theo AS
     if (empty($d['hosting']) && function_exists('adsdefender_geo_is_hosting_as')) $d['hosting'] = adsdefender_geo_is_hosting_as((string) ($d['as'] ?? ''));
-    if (empty($d['hosting'])) return '';
-    $asn = preg_match('/^AS(\d+)/i', (string) ($d['as'] ?? ''), $m) ? (int) $m[1] : 0;
-    if (in_array($asn, [13335, 209242, 54113, 20940, 16625, 36183], true)) return '';
-    return 'dc' . ($asn ? ':AS' . $asn : '');
+    if (!empty($d['hosting']) && !$vpn) return 'dc' . ($asn ? ':AS' . $asn : '');
+    $want = adsdefender_lt_opts()['country'];
+    if ($want !== '') {
+        if (!empty($d['proxy']) && !$vpn) return 'proxy';
+        $cc = strtoupper((string) ($d['cc'] ?? ''));
+        if (preg_match('/^[A-Z]{2}$/', $cc) && $cc !== $want) return 'nn:' . $cc;
+    }
+    return '';
 }
 
 /** Nhãn datacenter của IP theo cache vị trí IP (1 truy vấn theo khoá chính) */
-function adsdefender_lt_dc_note(string $ip): string
+function adsdefender_lt_geo_note_ip(string $ip): string
 {
     if ($ip === '' || !defined('ADSDEFENDER_GEO_TABLE') || !function_exists('adsdefender_geo_enabled') || !adsdefender_geo_enabled()) return '';
     global $wpdb;
@@ -368,13 +381,13 @@ function adsdefender_lt_dc_note(string $ip): string
         "SELECT data FROM `{$wpdb->prefix}" . ADSDEFENDER_GEO_TABLE . "` WHERE ip = %s AND fetched_at > NOW() - INTERVAL %d DAY",
         $ip, ADSDEFENDER_GEO_TTL_DAYS));
     $wpdb->suppress_errors($suppress);
-    return is_string($data) ? adsdefender_lt_dc_from_geo(json_decode($data, true)) : '';
+    return is_string($data) ? adsdefender_lt_geo_note(json_decode($data, true)) : '';
 }
 
-/** Vừa tra được vị trí IP (trang quản trị / cron) → các lượt "người thật" của IP datacenter thành bot */
-function adsdefender_lt_dc_relabel(string $ip, $d): void
+/** Vừa tra được vị trí IP (trang quản trị / cron) → các lượt "người thật" của IP đó thành bot nếu có nhãn */
+function adsdefender_lt_geo_relabel(string $ip, $d): void
 {
-    $note = adsdefender_lt_dc_from_geo($d);
+    $note = adsdefender_lt_geo_note($d);
     if ($note === '') return;
     global $wpdb;
     $suppress = $wpdb->suppress_errors(true);
@@ -400,8 +413,8 @@ function adsdefender_lt_dc_pending_ips(int $limit = 15): array
     return array_values(array_filter((array) $ips, fn($ip) => adsdefender_geo_public_ip((string) $ip)));
 }
 
-/** IP "người thật" (35 phút qua) ĐÃ có vị trí IP trong cache → [ip => data] để xét lại nhãn datacenter */
-function adsdefender_lt_dc_cached_ips(int $limit = 200): array
+/** IP có lượt "người thật" trong $hours giờ qua ĐÃ có vị trí IP trong cache → [ip => data] để xét lại nhãn */
+function adsdefender_lt_geo_cached_ips(int $hours = 24, int $limit = 1000): array
 {
     if (!defined('ADSDEFENDER_GEO_TABLE')) return [];
     global $wpdb;
@@ -409,18 +422,36 @@ function adsdefender_lt_dc_cached_ips(int $limit = 200): array
     $rows = $wpdb->get_results($wpdb->prepare(
         "SELECT g.ip, g.data FROM `{$wpdb->prefix}" . ADSDEFENDER_GEO_TABLE . "` g
          JOIN (SELECT DISTINCT ip FROM `{$wpdb->prefix}" . ADSDEFENDER_TRAFFIC_TABLE . "` WHERE created_at >= %s AND kind = 'human' AND via < 2) l ON l.ip = g.ip
-         LIMIT %d", date('Y-m-d H:i:s', current_time('timestamp') - 35 * MINUTE_IN_SECONDS), $limit), ARRAY_A);
+         LIMIT %d", date('Y-m-d H:i:s', current_time('timestamp') - $hours * HOUR_IN_SECONDS), $limit), ARRAY_A);
     $wpdb->suppress_errors($suppress);
     $out = [];
     foreach ((array) $rows as $r) $out[$r['ip']] = json_decode((string) $r['data'], true);
     return $out;
 }
 
-// Mỗi 30 phút: xét lại IP đã có vị trí (cache cũ / danh sách ASN mới), rồi tra tối đa 15 IP mới
+/** Xét lại nhãn mọi lượt "người thật" trong log theo cache vị trí IP (nâng cấp, đổi quốc gia khách hàng) */
+function adsdefender_lt_geo_relabel_all(): void
+{
+    foreach (adsdefender_lt_geo_cached_ips(24 * 30, 20000) as $ip => $d) adsdefender_lt_geo_relabel((string) $ip, $d);
+}
+
+// Đổi quốc gia khách hàng → bỏ nhãn ngoài vùng / proxy cũ rồi xét lại toàn bộ log
+add_action('update_option_adsdefender_settings', function ($old, $new) {
+    $c = fn($o) => is_array($o) ? (string) ($o['lt_country'] ?? '') : '';
+    if ($c($old) === $c($new)) return;
+    adsdefender_settings(true);
+    global $wpdb;
+    $suppress = $wpdb->suppress_errors(true);
+    $wpdb->query("UPDATE `{$wpdb->prefix}" . ADSDEFENDER_TRAFFIC_TABLE . "` SET kind = 'human', note = '' WHERE kind = 'bot' AND (note = 'proxy' OR note LIKE 'nn:%')");
+    $wpdb->suppress_errors($suppress);
+    adsdefender_lt_geo_relabel_all();
+}, 20, 2);
+
+// Mỗi 30 phút: xét lại IP đã có vị trí trong 24 giờ qua (cache cũ / danh sách ASN mới), rồi tra tối đa 15 IP mới
 // (≈ 720 / ngày, trong hạn mức miễn phí của nguồn tra vị trí IP)
 add_action(ADSDEFENDER_CRON_HOOK, function () {
     if (!adsdefender_lt_opts()['enabled'] || !function_exists('adsdefender_geo_get') || !adsdefender_geo_enabled()) return;
-    foreach (adsdefender_lt_dc_cached_ips() as $ip => $d) adsdefender_lt_dc_relabel((string) $ip, $d);
+    foreach (adsdefender_lt_geo_cached_ips() as $ip => $d) adsdefender_lt_geo_relabel((string) $ip, $d);
     if ($ips = adsdefender_lt_dc_pending_ips()) adsdefender_geo_get($ips);
 }, 30);
 
@@ -755,8 +786,9 @@ function adsdefender_cf_detect(int $row_id, string $ip, string $kind, string $cf
     // Tải trước (chưa chắc khách mở trang); qua proxy thì IP là của Google, nhiều người dùng chung
     if (str_starts_with($note, 'prefetch')) return '';
 
-    // multi-ua chỉ là dấu hiệu (nhiều người chung IP nhà mạng) → ghi nhãn, không đủ chắc để khoá
-    if ($c['bot'] && $kind === 'bot' && $note !== 'multi-ua') {
+    // multi-ua chỉ là dấu hiệu (nhiều người chung IP nhà mạng); ngoài vùng / proxy có thể là khách
+    // thật dùng VPN hoặc ở nước ngoài → chỉ ghi nhãn, không đủ chắc để khoá
+    if ($c['bot'] && $kind === 'bot' && $note !== 'multi-ua' && $note !== 'proxy' && !str_starts_with($note, 'nn:')) {
         $reason = 'bot'; $detail = $note;
     } elseif ($c['ti'] && str_starts_with($note, 'ti:')) {
         $reason = 'threat'; $detail = substr($note, 3);

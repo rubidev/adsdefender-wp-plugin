@@ -122,7 +122,7 @@ function adsdefender_settings_sections(): array
         'sec_filemonitor' => ['fm_enabled', 'fm_depth'],
         'sec_adminlog'    => ['admin_log_enabled'],
         'block_page'      => ['block_action', 'redirect_url', 'bp_title', 'bp_message', 'bp_contact', 'bp_promo'],
-        'live_traffic'    => ['lt_enabled', 'lt_skip_admins', 'lt_hours', 'lt_max_rows'],
+        'live_traffic'    => ['lt_enabled', 'lt_skip_admins', 'lt_hours', 'lt_max_rows', 'lt_country'],
         'sec_threat'      => ['ti_spamhaus', 'ti_firehol', 'ti_tor'],
     ];
 }
@@ -240,6 +240,7 @@ function adsdefender_sanitize_settings_full(array $in): array
         'lt_skip_admins'     => array_key_exists('lt_skip_admins', $in) ? (!empty($in['lt_skip_admins']) ? 1 : 0) : 1,
         'lt_hours'           => max(1, min(720, (int) ($in['lt_hours'] ?? 24))),
         'lt_max_rows'        => max(1000, min(200000, (int) ($in['lt_max_rows'] ?? 20000))),
+        'lt_country'         => preg_match('/^[A-Z]{2}$/', strtoupper(trim((string) ($in['lt_country'] ?? '')))) ? strtoupper(trim((string) $in['lt_country'])) : '',
 
         // ── Click ảo tại chỗ (chạy trên dữ liệu Live Traffic) ──
         'cf_enabled'         => array_key_exists('cf_enabled', $in) ? (!empty($in['cf_enabled']) ? 1 : 0) : 1,
@@ -614,6 +615,7 @@ function adsdefender_geo_script(): void
                 var geo = res.data.geo || {};
                 for (var ip in geo) cache[ip] = geo[ip];
                 paint();
+                try { document.dispatchEvent(new CustomEvent('adsgeo', {detail: geo})); } catch (e) {}
                 // Còn IP chưa tra được (hết lượt miễn phí) → thử lại sau
                 if (need.some(function (ip) { return !cache[ip]; })) setTimeout(schedule, res.data.wait ? 30000 : 3000);
             }).catch(function () { need.forEach(function (ip) { delete pending[ip]; }); });
