@@ -26,7 +26,7 @@ function adsdefender_security_tab_firewall(): void
             <td>
                 <label><input type="checkbox" name="adsdefender_settings[geo_site_vn_only]" value="1" <?php checked(!empty($opts['geo_site_vn_only'])); ?>>
                     Chỉ cho khách Việt Nam truy cập website (IP nước ngoài nhận trang 403)</label>
-                <p class="description">Vẫn cho qua: mạng <b>Google</b> (Googlebot, Google kiểm tra quảng cáo, proxy tải trước của Chrome) và <b>Cloudflare</b> (gồm WARP),
+                <p class="description">Vẫn cho qua: mạng <b>Google</b> (Googlebot, Google kiểm tra quảng cáo, proxy tải trước của Chrome) và <b>Cloudflare</b>, người dùng <b>WARP (1.1.1.1)</b> ở Việt Nam,
                     bot tìm kiếm đã xác minh (Bing, Apple, Yandex…), dịch vụ xem trước link (Facebook, Zalo, Telegram…), Whitelist, IP quản trị, người đã đăng nhập.
                     Không áp dụng cho REST API, <code>/wc-api/</code>, XML-RPC, cron — webhook cổng thanh toán từ nước ngoài vẫn chạy.<br>
                     Phù hợp site chỉ bán cho khách trong nước: chặn bot cào dữ liệu, bot dò lỗ hổng, click ảo từ nước ngoài.
@@ -262,6 +262,7 @@ function adsdefender_security_tab_login(): void
                 <p class="description">Chặn botnet nước ngoài dò mật khẩu. Áp dụng cho wp-login.php, URL ẩn, XML-RPC, Application Password; tài khoản quản trị / biên tập
                     đăng nhập qua form khác (WooCommerce…) từ nước ngoài cũng bị từ chối — khách mua hàng nước ngoài vẫn đăng nhập bình thường.<br>
                     Danh sách IP Việt Nam lấy từ APNIC (cập nhật hằng tuần), tra ngay trên máy chủ — không gọi API ngoài mỗi lần đăng nhập.
+                    Dùng Cloudflare WARP (1.1.1.1) ở Việt Nam vẫn đăng nhập được khi website chạy qua Cloudflare.
                     Đi nước ngoài: thêm IP vào <b>Whitelist</b>. Bị khoá ngoài ý muốn: thêm <code>define('ADSDEFENDER_NO_COUNTRY_LOCK', true);</code> vào wp-config.php.</p>
                 <p style="margin-top:6px">IP của bạn: <code><?php echo esc_html($my_ip); ?></code>
                     <?php if (empty($lgd['v4h'])): ?><span style="color:#996800">— chưa tải danh sách (sẽ tải khi bật)</span>

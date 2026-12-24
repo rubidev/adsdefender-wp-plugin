@@ -15,6 +15,8 @@
  *  • IP whitelist và IP admin tạm (24h) sẵn có của CanhClick
  *  • Site sau Cloudflare mà chưa bật lấy IP thật: dùng header CF-IPCountry — chỉ tin khi
  *    REMOTE_ADDR thật sự là IP Cloudflare
+ *  • Cloudflare WARP (1.1.1.1): IP ra không nằm trong dải VN của APNIC, cũng không nằm trong
+ *    ips-v4 / ips-v6 → cho qua khi Cloudflare báo người dùng ở VN; WARP từ nước khác vẫn chặn
  *
  * An toàn chống tự khoá:
  *  • Chưa tải được danh sách VN → KHÔNG áp dụng (cho qua), báo trong trang cài đặt
@@ -224,6 +226,27 @@ function adsdefender_lg_in(string $ip, string $bin4, array $list6): bool
     return $list6 && adsdefender_ip_matches($ip, $list6);
 }
 
+/** IP ra của Cloudflare WARP / Private Relay (theo https://api.cloudflare.com/local-ip-ranges.csv, 12/2026) */
+function adsdefender_lg_is_warp_ip(string $ip): bool
+{
+    return $ip !== '' && adsdefender_ip_matches($ip, ['104.28.0.0/14', '2a09:bac0::/29', '2606:54c0::/30']);
+}
+
+/**
+ * Quốc gia Cloudflare báo cho đúng $ip, '' nếu không xác minh được request đi qua Cloudflare
+ * (gọi thẳng vào IP gốc của server với CF-IPCountry tự đặt → không tin).
+ * LiteSpeed bật "Use Client IP in Header" đổi REMOTE_ADDR thành IP khách và giữ IP kết nối thật
+ * ở PROXY_REMOTE_ADDR — biến của web server, header của khách luôn có tiền tố HTTP_ nên không giả được.
+ */
+function adsdefender_lg_cf_country(string $ip): string
+{
+    $peer = (string) ($_SERVER['PROXY_REMOTE_ADDR'] ?? ($_SERVER['REMOTE_ADDR'] ?? ''));
+    if ($peer === '' || !adsdefender_is_cloudflare_ip($peer)) return '';
+    $conn = @inet_pton(trim((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '')));
+    if ($conn === false || $conn !== @inet_pton($ip)) return '';
+    return strtoupper(trim((string) ($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
+}
+
 /**
  * IP có được vào trang đăng nhập không. Trả [bool cho phép, lý do ngắn].
  * Danh sách VN chưa có → cho phép (không bao giờ khoá admin vì thiếu dữ liệu).
@@ -247,6 +270,10 @@ function adsdefender_lg_check(string $ip): array
 
     if (adsdefender_lg_in($ip, $d['vn4'], $d['vn6'])) return [true, 'VN'];
     if (adsdefender_lg_in($ip, $d['px4'], $d['px6'])) return [true, 'proxy Google / Cloudflare'];
+    if (adsdefender_lg_is_warp_ip($ip)) {
+        $wc = adsdefender_lg_cf_country($ip);
+        return [$wc === 'VN', 'Cloudflare WARP:' . ($wc !== '' ? $wc : 'không rõ quốc gia')];
+    }
     return [false, 'ngoài VN'];
 }
 
