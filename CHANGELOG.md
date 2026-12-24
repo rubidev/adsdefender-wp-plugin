@@ -1,6 +1,11 @@
 # CanhClick — Changelog
 
 ```text
+ 1.3.6   DANG NHAP DUOC KHI BAT CLOUDFLARE WARP (1.1.1.1) O VIET NAM
+         - Sua "Chi dang nhap tu Viet Nam" va "Chan IP nuoc ngoai" chan nham nguoi o Viet Nam
+           dang bat WARP (trang dang nhap an bao 404). IP WARP nay xet theo quoc gia Cloudflare
+           bao: VN thi cho qua, nuoc khac van chan
+         - Chi tin quoc gia khi ket noi that su den tu Cloudflare
  1.3.5   TU KHOA & CHUYEN DOI LIVE TRAFFIC CHINH XAC HON
          - Sua "Tu khoa" hien URL trang dich khi khach bam ket qua trong ung dung Google
            (link google.com/url?q=...). Xoa cac tu khoa dang URL da ghi
